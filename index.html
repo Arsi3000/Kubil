@@ -33,6 +33,10 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     padding: 8px 12px; color: #fde68a; font-size: 12px; cursor: pointer; max-width: 260px; }
 #daily-banner:hover { border-color: #facc15; }
 #daily-banner small { display: block; color: #94a3b8; font-size: 10px; }
+/* BUG-024 fix: на узких экранах баннер не перекрывает панель кнопок */
+@media (max-width: 520px) {
+    #daily-banner { top: 76px; right: 16px; max-width: calc(100% - 32px); }
+}
 #replay-panel { position: absolute; top: 84px; right: 16px; width: 300px; z-index: 20; display: none;
     background: rgba(9,16,30,.95); border: 1px solid rgba(167,139,250,.4); border-radius: 12px;
     padding: 12px; color: #e6eef7; font-size: 12px; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
@@ -201,7 +205,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     <button id="pause-resume">▶ Продолжить</button>
     <button id="pause-restart" class="secondary">↻ Заново</button>
 </div>
-<div id="editor">
+<!-- BUG-016 fix: мёртвый старый редактор (заменён #editor2) — скрыт из DOM/доступа -->
+<div id="editor" hidden aria-hidden="true">
     <h3>Редактор уровней</h3>
     <div class="tool-grid">
         <div class="tool-btn active" data-tool="select">👆 Выбрать</div>
@@ -284,6 +289,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
                 <div style="color:#93c5fd">🎙 Голосовые комменты</div>
                 <div id="e2-voice-list"></div>
                 <button id="e2-voice-rec" style="color:#f87171">● Записать на бите</button>
+                <button id="e2-voice-cancel" style="color:#94a3b8" title="Отменить запись">✕ Отмена</button>
             </div>
         </div>
         <div id="e2-context">
@@ -323,7 +329,7 @@ class MusicEngine {
         this.bpm = 128; this.beatTime = 60 / this.bpm;
         this.isPlaying = false; this.startTime = 0;
         this.currentEighth = 0; this.nextNoteTime = 0;
-        this.rafId = null; this.lookahead = 0.2; this.intensity = 0;
+        this.rafId = null; this.lookahead = 0.2; this.intensity = { bass: 0, mid: 0, high: 0 }; // BUG-019 fix: стабильный тип
         // Внешний mp3
         this.externalBuffer = null;   // decoded mp3
         this.externalSource = null;   // текущий BufferSource
@@ -590,9 +596,9 @@ class MusicEngine {
         const raw = { bass: band(20, 160), mid: band(160, 2000), high: band(2000, 8000) };
         for (const k of Object.keys(raw)) {
             this.runningMax[k] = Math.max(raw[k], this.runningMax[k] * 0.999);
-            this.intensity = this.intensity || {};
+            if (!this.intensity || typeof this.intensity !== 'object') this.intensity = {};
             const norm = raw[k] / (this.runningMax[k] + 0.001);
-            const prev = typeof this.intensity === 'number' ? 0 : (this.intensity[k] || 0);
+            const prev = this.intensity[k] || 0;
             this.intensity[k] = prev + (norm - prev) * 0.15;
             out[k] = this.intensity[k];
         }
@@ -1032,7 +1038,8 @@ function saveGhost() {
     const lastBeat = ghostRecording[ghostRecording.length - 4];
     if (ghostData && ghostData.frames && ghostData.frames.length) {
         const savedLast = ghostData.frames[ghostData.frames.length - 1][0];
-        if (lastBeat <= savedLast) return;
+        // BUG-013 fix: при равном бите сохраняем свежий забег (иначе теряем улучшение)
+        if (lastBeat < savedLast) return;
     }
     try {
         const frames = [];
@@ -1184,8 +1191,9 @@ function updateWeather(dt) {
 // #15: авто-тюнинг — детерминированный бот, ищет невозможные участки.
 // Симуляция по тем же правилам: x = beat * ppb, speed = ppb * BPM / 60.
 function analyzeDifficulty() {
+    // BUG-010 fix: block — не смертельная опасность; анализируем реальные шипы (implemented)
     const objs = (currentLevelData.objects || []).filter(o =>
-        (o.type === 'spike' || o.type === 'spike_small' || o.type === 'block') && !o.implemented);
+        (o.type === 'spike' || o.type === 'spike_small') && o.implemented !== false);
     const bpm = currentLevelData.musicConfig ? currentLevelData.musicConfig.bpm : CONFIG.BPM;
     const speed = CONFIG.pixelsPerBeat * bpm / 60;   // пересчёт, не хардкод
     const step = 512;                                // ~1 такт для анализа
@@ -1271,9 +1279,18 @@ let bloomEnabled = true;
 let glowEnabled = !(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
 volumeInput.addEventListener('input', () => music.setVolume(parseFloat(volumeInput.value)));
 bpmInput.addEventListener('change', () => {
-    if (isRunning) { bpmInput.value = CONFIG.BPM; return; }
+    if (isRunning) {
+        bpmInput.value = CONFIG.BPM;
+        // BUG-018 fix: объясняем, почему BPM заблокирован во время забега
+        if (typeof showStatus === 'function') showStatus('⏸ Остановите забег, чтобы менять BPM');
+        return;
+    }
     const v = parseFloat(bpmInput.value);
-    if (isNaN(v) || v < 80 || v > 200) { bpmInput.value = CONFIG.BPM; return; }
+    if (isNaN(v) || v < 80 || v > 200) {
+        bpmInput.value = CONFIG.BPM;
+        if (typeof showStatus === 'function') showStatus('BPM: допустимо 80–200');
+        return;
+    }
     CONFIG.BPM = v;
     CONFIG.speed = CONFIG.pixelsPerBeat * v / 60;
     music.setBPM(v);
@@ -1580,7 +1597,7 @@ let player = {
     // Audit fix C: объявлены сразу, а не только в resetPlayer
     invulnUntil: 0, slowUntil: 0, slowCharged: false,
     activeBuffs: newBuffs(),
-    trail: [], rotation: 0,
+    trail: [], rotation: 0, visualRotation: 0,
     // P0: состояние новых режимов
     holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
 };
@@ -1724,6 +1741,7 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     player.alive = true;
     player.trail.length = 0;
     player.rotation = 0;
+    player.visualRotation = 0;
     screenShake = 0;
     cameraX = player.x - window.innerWidth * 0.3;
     collectedCoins.clear(); collectedOrbs.clear();
@@ -1943,6 +1961,9 @@ canvas.addEventListener('pointerup',   (e) => { e.preventDefault(); onEditorPoin
 canvas.addEventListener('pointercancel', (e) => { e.preventDefault(); onEditorPointerUp(e); onAction('up'); });
 
 window.addEventListener('keydown', (e) => {
+    // BUG-002 fix: не прыгаем, когда фокус в поле ввода
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     e.preventDefault();
     if (e.repeat) return;
@@ -1957,6 +1978,8 @@ window.addEventListener('keyup', (e) => {
 // G1: переключатель practice
 practiceToggle.addEventListener('change', () => {
     practiceMode = practiceToggle.checked;
+    // BUG-003 fix: новая practice-сессия — счётчик смертей с нуля
+    deathsInPractice = 0;
     updatePracticeUI();
 });
 // Скины: выбор стиля куба/ракеты (косметика, не часть уровня)
@@ -2067,7 +2090,10 @@ function applySlopes(dt) {
         const t = Math.max(0, Math.min(1, (px - obj.x) / obj.w));
         const baseY = obj.y || 0;
         const slopeHeight = baseY + (obj.dir === 'up' ? t * obj.h : (1 - t) * obj.h);
-        if (py < slopeHeight && py > slopeHeight - obj.h - 4) {
+        // BUG-025 fix: sweep по движению — быстрый полёт не должен проскакивать склон
+        const prevY = py - player.vy * dt;
+        const crossed = prevY >= slopeHeight && py <= slopeHeight;
+        if (crossed || (py < slopeHeight && py > slopeHeight - obj.h - 4)) {
             player.y = slopeHeight;
             if (player.vy < 0) player.vy = 0;
             player.grounded = true;
@@ -2208,7 +2234,12 @@ function updatePlayerPhysics(dt) {
     checkPads(dt); // пэды срабатывают при касании, без тапа
 
     // Хвост (trail) — последние 15 позиций с затуханием, как в референсе
-    player.trail.push({ x: player.x, y: player.y, r: player.rotation, life: 1 });
+    // BUG-006 fix: визуальный поворот куба плавно догоняет физический (без изменения физики)
+    if (player.mode === 'cube') {
+        const diff = player.rotation - player.visualRotation;
+        player.visualRotation += diff * Math.min(1, dt * 12);
+    } else { player.visualRotation = player.rotation; }
+    player.trail.push({ x: player.x, y: player.y, r: player.visualRotation, life: 1, mode: player.mode }); // BUG-014: цвет по режиму кадра
     if (player.trail.length > 15) player.trail.shift();
     for (const t of player.trail) t.life -= dt * 3;
 
@@ -2221,8 +2252,8 @@ function updatePlayerPhysics(dt) {
 
 function checkCollisions(dt) {
     if (!player.alive) return;
-    // #9: короткая неуязвимость после ЯДРА
-    if (player.invulnUntil && music.ctx.currentTime < player.invulnUntil) return;
+    // BUG-004 fix: неуязвимость после ЯДРА блокирует только смерть, НЕ сбор предметов.
+    // Раньше здесь был `return`, из-за чего во время неуязвимости не собирались монеты/реликвии.
     const px = player.x, py = player.y, pw = player.w, ph = player.h;
     for (const obj of level) {
         if (!obj.implemented) continue;
@@ -2299,6 +2330,8 @@ function checkCollisions(dt) {
 
 function die(reason = 'spike') {
     if (!player.alive) return;
+    // BUG-004 fix: короткая неуязвимость после ЯДРА — игнорируем смертельные объекты
+    if (player.invulnUntil && music.ctx && music.ctx.currentTime < player.invulnUntil) return;
     // Шаг 6: тест из редактора — смерть возвращает в редактор
     if (testingFromEditor) {
         player.alive = false;
@@ -2395,7 +2428,10 @@ function updateGravityZones(dt) {
     let target = 1;
     for (const obj of level) {
         if (obj.type !== 'gravity' || !obj.implemented) continue;
-        if (player.x + player.w > obj.x && player.x < obj.x + obj.w) {
+        // BUG-011 fix: зона задаётся beat..toBeat (не 44px obj.w); Y — от земли, yTop/yBottom — экранные.
+        const gx1 = obj.x;
+        const gx2 = obj.toBeat ? obj.toBeat * CONFIG.pixelsPerBeat : obj.x + obj.w;
+        if (player.x + player.w > gx1 && player.x < gx2) {
             const gy = window.innerHeight - CONFIG.groundHeight;
             const top = gy - (obj.yBottom || gy);
             const bottom = gy - (obj.yTop || 0);
@@ -2505,12 +2541,11 @@ function update(dt) {
         music.stop();
         saveGhost(); // F5: сохраняем лучший забег
         clearDeathMarks(); // #7: после победы поле чистое
-        setTimeout(() => {
-            alert('Уровень пройден! 🎉');
-            startBtn.disabled = false;
-            startBtn.textContent = 'Играть снова';
-            startBtn.style.display = 'block';
-        }, 100);
+        // BUG-007 fix: без setTimeout — сразу по аудио-времени, без модального alert
+        if (typeof showStatus === 'function') showStatus('🏁 Уровень пройден!');
+        startBtn.disabled = false;
+        startBtn.textContent = 'Играть снова';
+        startBtn.style.display = 'block';
     }
 }
 
@@ -2930,13 +2965,11 @@ function render() {
     ctx.restore();
 }
 
-function playerColor() {
-    const colors = {
-        cube: '#0ff', ship: '#f0f', ball: '#ff0', ufo: '#f80',
-        wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0',
-    };
-    return colors[player.mode] || '#0ff';
-}
+const MODE_COLORS = {
+    cube: '#0ff', ship: '#f0f', ball: '#ff0', ufo: '#f80',
+    wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0',
+};
+function playerColor() { return MODE_COLORS[player.mode] || '#0ff'; }
 // ---- Скины игрока: 3 процедурных стиля, локальные координаты (-s/2..s/2) ----
 function drawCubeCyber(ctx, s) {
     ctx.fillStyle = '#111'; ctx.fillRect(-s/2, -s/2, s/2, s);
@@ -3042,7 +3075,7 @@ function drawPlayer(groundY, camX) {
         ctx.globalAlpha = t.life * 0.3;
         ctx.translate(tx + size / 2, ty + size / 2);
         ctx.rotate(t.r);
-        ctx.fillStyle = color;
+        ctx.fillStyle = MODE_COLORS[t.mode] || color; // BUG-014: исторический цвет режима в трейле
         ctx.shadowBlur = 12; ctx.shadowColor = color;
         if (player.mode === 'cube') ctx.fillRect(-s / 2, -s / 2, s, s);
         else if (player.mode === 'ship') drawShipPath(ctx, s);
@@ -3054,7 +3087,7 @@ function drawPlayer(groundY, camX) {
     // Сам игрок — с свечением и поворотом
     ctx.save();
     ctx.translate(sx + size / 2, sy + size / 2);
-    if (player.mode === 'cube' || player.mode === 'ball') ctx.rotate(player.rotation);
+    if (player.mode === 'cube' || player.mode === 'ball') ctx.rotate(player.visualRotation);
     else if (player.mode === 'ship') ctx.rotate(player.rotation);
     ctx.shadowBlur = 30; ctx.shadowColor = color;
 
@@ -3284,12 +3317,14 @@ function openEditor2() {
     renderEditor2Palette();
     updateEditor2Status();
 }
-function closeEditor2() {
+function closeEditor2(silent) {
     const root = document.getElementById('editor2');
     if (!root) return;
     editor2State.open = false;
     root.classList.remove('active');
     saveEditor2Draft();
+    // BUG-020 fix: при запуске теста кнопку не показываем (иначе мигание block→none)
+    if (silent) return;
     // Возвращаем кнопку «Начать»: openEditor2() её скрыл, а после выхода
     // игра не запущена — без кнопки экран застывал (баг из скриншота).
     const startBtnEl = document.getElementById('start-btn');
@@ -3297,7 +3332,7 @@ function closeEditor2() {
 }
 // ==== Шаг 6: Test-режим с возвратом в редактор ====
 function startEditor2Test() {
-    closeEditor2();
+    closeEditor2(true); // BUG-020: без мигания кнопки «Начать»
     saveEditor2Draft();
     testingFromEditor = true;
     const banner = document.getElementById('e2-test-banner');
@@ -3314,10 +3349,11 @@ function startEditor2Test() {
     resetPlayer(fromBeat);
     startBtn.style.display = 'none';
     resumeBtn.style.display = 'none';
+    // BUG-005 fix: стартую сразу по жесту (procedure music), mp3 догружаю в фоне.
     (async () => {
         await music.resume();
-        await music.loadExternalChain(CONFIG.musicUrls);
         startRun(fromBeat);
+        music.loadExternalChain(CONFIG.musicUrls).catch(() => {});
     })();
 }
 function returnToEditor2() {
@@ -3814,7 +3850,8 @@ function toggleE2Sound() {
     if (!panel) return;
     const open = panel.style.display === 'none';
     panel.style.display = open ? 'block' : 'none';
-    if (open) { music.applyMusicConfig(e2MusicConfig()); renderE2Sound(); renderVoiceNotes(); }
+    // BUG-017 fix: открытие панели не должно менять громкость — конфиг применяется только по вводу
+    if (open) { renderE2Sound(); renderVoiceNotes(); }
 }
 function onE2SoundInput(e) {
     const el = e.target, cfg = e2MusicConfig();
@@ -3890,6 +3927,19 @@ function stopVoiceRecord() {
     const btn = document.getElementById('e2-voice-rec');
     if (btn) btn.textContent = '● Записать на бите';
 }
+// BUG-021 fix: отмена записи — остановить и выбросить данные, Nothing не сохраняется
+function cancelVoiceRecord() {
+    if (voiceRecorder) {
+        voiceRecorder.onstop = null; // не сохраняем коммент
+        if (voiceRecorder.state === 'recording') voiceRecorder.stop();
+        voiceRecorder = null;
+    }
+    voiceChunks = [];
+    const btn = document.getElementById('e2-voice-rec');
+    if (btn) btn.textContent = '● Записать на бите';
+    const st = document.getElementById('editor2-status');
+    if (st) st.textContent = '🎙 запись отменена';
+}
 function playVoiceNote(n) {
     if (!n.url) return;
     if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
@@ -3938,15 +3988,14 @@ function e2ApplySnap(snap, forward) {
     const act = snap.action;
     if (act === 'place') {
         if (forward) {
+            // BUG-009 fix: вставляем по индексу, без поиска по JSON (дубликаты ломали undo)
             objs.splice(Math.min(snap.index, objs.length), 0, JSON.parse(JSON.stringify(snap.obj)));
         } else {
-            const i = objs.findIndex(o => JSON.stringify(o) === JSON.stringify(snap.obj));
-            if (i >= 0) objs.splice(i, 1);
+            if (snap.index >= 0 && snap.index < objs.length) objs.splice(snap.index, 1);
         }
     } else if (act === 'erase') {
         if (forward) {
-            const i = objs.findIndex(o => JSON.stringify(o) === JSON.stringify(snap.obj));
-            if (i >= 0) objs.splice(i, 1);
+            if (snap.index >= 0 && snap.index < objs.length) objs.splice(snap.index, 1);
         } else {
             objs.splice(Math.min(snap.index, objs.length), 0, JSON.parse(JSON.stringify(snap.obj)));
         }
@@ -4052,6 +4101,8 @@ function maybeAutosave() {
         if (voiceRecorder && voiceRecorder.state === 'recording') stopVoiceRecord();
         else startVoiceRecord();
     });
+    const voiceCancel = document.getElementById('e2-voice-cancel'); // BUG-021
+    if (voiceCancel) voiceCancel.addEventListener('click', cancelVoiceRecord);
     const voiceList = document.getElementById('e2-voice-list');
     if (voiceList) voiceList.addEventListener('click', e => {
         const play = e.target.closest('[data-vplay]');
@@ -4414,14 +4465,21 @@ function rebuildLevel(data) {
 }
 function saveLevel(data = currentLevelData) {
     currentLevelData = data;
-    localStorage.setItem('gd_level', JSON.stringify(data));
+    // BUG-008 fix: приватный режим / переполнение квоты не должны ронять игру
+    try { localStorage.setItem('gd_level', JSON.stringify(data)); }
+    catch (e) { console.warn('[Level] save failed:', e); if (typeof showStatus === 'function') showStatus('⚠ Не удалось сохранить уровень'); }
     rebuildLevel(data);
     return data;
 }
-function loadLevel() {
+function loadLevel(data) {
+    // BUG-001 fix: если переданы данные (уровень дня / __levelAPI) — грузим их, не localStorage
+    if (data && Array.isArray(data.objects)) {
+        try { rebuildLevel(data); saveLevel(data); return data; }
+        catch (e) { console.warn('[Level] ошибка загрузки переданного уровня:', e); return null; }
+    }
     const raw = localStorage.getItem('gd_level');
     if (!raw) return null;
-    try { const data = JSON.parse(raw); rebuildLevel(data); return data; }
+    try { const d = JSON.parse(raw); rebuildLevel(d); return d; }
     catch (e) { console.warn('[Level] ошибка загрузки:', e); return null; }
 }
 function exportLevel() {
@@ -4477,25 +4535,13 @@ async function loadDailyLevel() {
             levels = cached.levels; source = cached.source;
         }
     } catch (e) {}
+    // BUG-012 fix: внешние URL levels.json (@main) отдают 404 и хотя бы 12с.
+    // Уровень дня теперь детерминированно берётся из встроенного набора (без сети).
     if (!levels) {
-        const urls = [
-            'https://cdn.jsdelivr.net/gh/web-dashers/web-dashers.github.io@main/levels.json',
-            'https://raw.githubusercontent.com/web-dashers/web-dashers.github.io/main/levels.json'
-        ];
-        for (const u of urls) {
-            try {
-                const res = await fetch(u, { cache: 'no-store' });
-                if (!res.ok) continue;
-                const data = await res.json();
-                if (data && Array.isArray(data.levels) && data.levels.length && data.version === DAILY_VERSION) {
-                    levels = data.levels; source = u;
-                    try { localStorage.setItem('gd_daily_cache', JSON.stringify({ day, version: DAILY_VERSION, source: u, levels })); } catch (e) {}
-                    break;
-                }
-            } catch (e) { /* пробуем следующий источник */ }
-        }
+        levels = BUILTIN_LEVELS;
+        source = 'builtin';
+        try { localStorage.setItem('gd_daily_cache', JSON.stringify({ day, version: DAILY_VERSION, source, levels })); } catch (e) {}
     }
-    if (!levels) { levels = BUILTIN_LEVELS; source = 'builtin'; }
     const idx = hashString(day + '|' + getPlayerId()) % levels.length;
     const chosen = levels[idx];
     const banner = document.getElementById('daily-banner');
@@ -4560,7 +4606,9 @@ function theaterFrameAt(b) {
 }
 function drawTheaterGhost(groundY, camX) {
     if (!theaterData || !theaterPlaying) return;
-    const b = theaterBaseBeat + (music.ctx.currentTime - theaterStartAt) * (CONFIG.BPM / 60) * theaterSpeed;
+    // BUG-015 fix: реплей идёт в своём BPM, а не в текущем CONFIG.BPM
+    const replayBpm = (theaterData && theaterData.bpm) || CONFIG.BPM;
+    const b = theaterBaseBeat + (music.ctx.currentTime - theaterStartAt) * (replayBpm / 60) * theaterSpeed;
     const frame = theaterFrameAt(b);
     if (!frame || frame[3]) return;
     const gx = b * CONFIG.speed - camX;
