@@ -255,6 +255,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
         <option value="insane_demon">Insane Demon ★★★★★★★★★★</option><option value="extreme_demon">Extreme Demon ★★★★★★★★★★</option>
     </select></div>
     <div class="row" id="practice-row"><label for="practice-toggle">🟣 Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
+    <div class="row"><label for="cam-zoom">🔍 Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
+    <div class="row"><label for="cam-shake">💥 Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
     <div class="row"><label for="skin-sel">🎨 Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
     <div class="row"><button id="editor-btn">Редактор</button></div>
     <div id="music-status">🎵 Проверка...</div>
@@ -266,6 +268,10 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
         <button id="e2-undo" title="Отменить (Ctrl+Z)">↶<span class="tb-label">отм</span></button>
         <button id="e2-redo" title="Повторить (Ctrl+Shift+Z)">↷<span class="tb-label">повт</span></button>
         <button id="e2-gen" title="Сгенерировать уровень">⚙<span class="tb-label">ген</span></button>
+        <button id="e2-snap" title="Привязка к сетке (I3)">🧲<span class="tb-label">снап</span></button>
+        <button id="e2-grid" title="Размер сетки: 0.25 / 0.5 / 1 бита (I3)">⊞<span class="tb-label">сетка</span></button>
+        <button id="e2-copy" title="Копировать (Ctrl+C)">⧉<span class="tb-label">коп</span></button>
+        <button id="e2-paste" title="Вставить (Ctrl+V)">📋<span class="tb-label">вст</span></button>
         <button id="e2-loc" title="Локации и границы">🗺<span class="tb-label">лок</span></button>
         <button id="e2-sound" title="Редактор звуков">🔊<span class="tb-label">звук</span></button>
         <button id="e2-wave" title="DAW: волна трека">〰<span class="tb-label">волна</span></button>
@@ -310,6 +316,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
                        style="width:64px;background:#0b1424;color:#e6eef7;border:1px solid #60a5fa;border-radius:4px"></label>
                 <button id="e2-ctx-apply" style="margin-top:4px;color:#34d399">Применить</button>
                 <button id="e2-ctx-art" style="margin-top:4px;color:#fbbf24">🎯 Артефакт: AWP</button>
+                <div style="margin-top:4px">I2: <label>Группа <input id="e2-ctx-group" type="number" min="0" step="1" style="width:52px;background:#0b1424;color:#e6eef7;border:1px solid #a78bfa;border-radius:4px"></label>
+                     <label>Слой <input id="e2-ctx-layer" type="number" min="-3" max="9" step="1" style="width:52px;background:#0b1424;color:#e6eef7;border:1px solid #a78bfa;border-radius:4px"></label></div>
             </div>
             <button id="e2-ctx-close">✕ Закрыть</button>
         </div>
@@ -865,6 +873,12 @@ const modeEl = document.getElementById('mode');
 const difficultyEl = document.getElementById('difficulty'); // J1
 const beatIndicator = document.getElementById('beat-indicator');
 const practiceToggle = document.getElementById('practice-toggle');
+// K5: настройки камеры
+let cameraZoomEnabled = true, cameraShakeEnabled = true;
+const camZoomEl = document.getElementById('cam-zoom');
+const camShakeEl = document.getElementById('cam-shake');
+if (camZoomEl) camZoomEl.addEventListener('change', () => { cameraZoomEnabled = camZoomEl.checked; });
+if (camShakeEl) camShakeEl.addEventListener('change', () => { cameraShakeEnabled = camShakeEl.checked; });
 const practiceRow = document.getElementById('practice-row');
 const practiceStateEl = document.getElementById('practice-state');
 const skinSel = document.getElementById('skin-sel');
@@ -947,6 +961,9 @@ const RELICS = [
     { key: 'cell',  name: 'ЯЧЕЙКА',    icon: '🔋', color: '#4ade80' },
     { key: 'sign',  name: 'СИГНАТУРА', icon: '✍️', color: '#fbbf24' },
 ];
+// H3: буквенные блоки — высота (в юнитах) и цвет по букве
+const BLOCK_LETTERS = { D: 1, J: 2, S: 3, H: 4, F: 5 };
+const BLOCK_LETTER_COLORS = { D:'#60a5fa', J:'#a78bfa', S:'#34d399', H:'#fbbf24', F:'#f472b6' };
 // J1: шкала сложности Geometry Dash (звёзды 1–10)
 const DIFFICULTY_SCALE = [
     { key:'easy',      name:'Easy',          stars:1 },
@@ -1524,7 +1541,10 @@ function normalizeObject(raw) {
     const o = { uid: ++uidCounter, type: raw.type, beat: raw.beat, x: raw.beat * ppb, y: raw.y || 0, w: unit, h: unit, implemented: true };
     switch (raw.type) {
         case 'spike': o.flip = !!raw.flip; break;
-        case 'block': o.h = unit * (raw.height || 1); break;
+        case 'block': // H3: буквенные блоки D/J/S/H/F
+            o.h = unit * (raw.height || 1);
+            if (raw.letter) { o.letter = raw.letter; o.h = unit * (BLOCK_LETTERS[raw.letter] || 1); }
+            break;
         case 'portal': o.mode = raw.mode || 'cube'; o.speed = raw.speed || null; o.h = unit * 3; break;
         case 'slope':
             o.implemented = true;
@@ -1581,6 +1601,8 @@ function normalizeObject(raw) {
     }
     // G3: переносим редакторские атрибуты в рантайм-объект
     if (Number.isFinite(raw.z)) o.z = raw.z;
+    if (raw.groupId != null) o.groupId = Number(raw.groupId) || 0; // I2
+    if (raw.layer != null) { o.layer = Number(raw.layer) || 0; o.z = o.layer; }
     if (Number.isFinite(raw.rotation)) o.rotation = raw.rotation;
     if (raw.color && raw.type !== 'orb') o.color = raw.color;
     if (raw.id !== undefined) o.id = raw.id; // I1: target-объекты по id
@@ -1605,6 +1627,13 @@ function buildCheckpoints() {
     let beats = fromData.length ? fromData.slice() : [];
     if (!fromData.length) {
         for (let b = CHECKPOINT_EVERY; b < lastBeat; b += CHECKPOINT_EVERY) beats.push(b);
+        // K4: авто-чекпоинт на 1 бит после смены режима/скорости (как в оригинале)
+        for (const o of level) {
+            if (o.type !== 'portal') continue;
+            if (!o.mode && !o.speed) continue;
+            const cb = Math.ceil(o.beat) + 1;
+            if (cb > 0 && cb < lastBeat) beats.push(cb);
+        }
     }
     beats = [...new Set(beats)].filter(b => b > 0 && b < lastBeat).sort((a, b) => a - b);
     checkpoints = beats;
@@ -2543,7 +2572,8 @@ function checkTriggers(prevX) {
 }
 function findTriggerTargets(obj) {
     if (obj.target == null) return [];
-    return level.filter(o => o !== obj && (o.beat === obj.target || o.id === obj.target));
+    // I2: target по beat/id/group — группа применяется ко всем её объектам
+    return level.filter(o => o !== obj && (o.beat === obj.target || o.id === obj.target || o.groupId === obj.target));
 }
 function applyTrigger(obj) {
     const targets = findTriggerTargets(obj);
@@ -2704,14 +2734,15 @@ function render() {
     const w = window.innerWidth, h = window.innerHeight;
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    if (screenShake > 0) {
+    // K5: тряска камеры (можно выключить в настройках)
+    if (screenShake > 0 && cameraShakeEnabled) {
         ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
     }
     const groundY = h - CONFIG.groundHeight;
 
-    // F3: единый замер спектра за кадр + лёгкий zoom на бит
+    // F3/K5: единый замер спектра за кадр + лёгкий zoom на бит
     const fx = (isRunning && !paused) ? music.getIntensity() : { bass: 0, mid: 0, high: 0, beatPulse: 0 };
-    if (fx.beatPulse > 0.001) {
+    if (fx.beatPulse > 0.001 && cameraZoomEnabled) {
         const zoom = 1 + 0.02 * fx.beatPulse;
         ctx.translate(w / 2, h / 2); ctx.scale(zoom, zoom); ctx.translate(-w / 2, -h / 2);
     }
@@ -2860,11 +2891,16 @@ function render() {
             ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.shadowBlur = 0;
         } else if (obj.type === 'block') {
-            const blockCol = custom || '#3b82f6';
+            const blockCol = custom || (obj.letter ? (BLOCK_LETTER_COLORS[obj.letter] || '#3b82f6') : '#3b82f6');
             ctx.fillStyle = blockCol + '66';
             ctx.fillRect(sx, sy, obj.w, obj.h);
             neonLine(ctx, brighten(blockCol, 0.5), fx.beatPulse, 2);
             ctx.strokeRect(sx, sy, obj.w, obj.h);
+            if (obj.letter) { // H3: буква на блоке
+                ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.min(obj.w, obj.h) * 0.6 + 'px sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(obj.letter, sx + obj.w / 2, sy + obj.h / 2);
+            }
             ctx.shadowBlur = 0;
         } else if (obj.type === 'portal') {
             let color = '#0ff';
@@ -3349,6 +3385,11 @@ const E2_UNIT = 44;            // снап по Y: пиксели на блок
 const OBJECT_CATALOG = {
     blocks: { icon: '🔷', label: 'Блоки', items: [
         { type: 'block',      icon: '🟦', label: 'Блок',    defaults: { height: 1 } },
+        { type: 'block',      icon: 'D', label: 'D',       defaults: { letter: 'D' } },
+        { type: 'block',      icon: 'J', label: 'J',       defaults: { letter: 'J' } },
+        { type: 'block',      icon: 'S', label: 'S',       defaults: { letter: 'S' } },
+        { type: 'block',      icon: 'H', label: 'H',       defaults: { letter: 'H' } },
+        { type: 'block',      icon: 'F', label: 'F',       defaults: { letter: 'F' } },
         { type: 'deco_block', icon: '▫️', label: 'Декор',   defaults: { w: 1, h: 1 } },
         { type: 'slope',      icon: '📐', label: 'Склон↑',  defaults: { dir: 'up', height: 1 } },
         { type: 'slope',      icon: '📏', label: 'Склон↓',  defaults: { dir: 'down', height: 1 } },
@@ -3412,6 +3453,9 @@ const editor2State = {
     selectedIdx: -1,    // шаг 8: индекс выделенного объекта (для long-press меню)
     camX: 0,            // мировая X в пикселях у левого края
     zoom: 1,            // 1 / 1.5 / 2
+    gridSnap: GRID_SNAP_BEAT, // I3: размер сетки (0.25 / 0.5 / 1)
+    snapEnabled: true,  // I3: привязка к сетке
+    clipboard: null,    // I3: внутренний буфер copy/paste
     pointers: new Map(), // id -> {x,y} для pinch
     pinch: null,        // {d0, zoom0, camX0, cx0}
     down: null,         // {x,y,t,id,moved} для эвристики тап/драг
@@ -3474,7 +3518,8 @@ function updateEditor2Status() {
     const sel = editor2State.selectedIdx >= 0 ? ` · выбран#${editor2State.selectedIdx}` : '';
     const ur = ` · ↶${e2UndoStack.length}/↷${e2RedoStack.length}`;
     const beat = Math.round(editor2State.camX / CONFIG.pixelsPerBeat * 4) / 4;
-    st.textContent = `${mode} · b=${beat.toFixed(2)} · ${Math.round(editor2State.zoom * 100)}% · об:${currentLevelData.objects.length}${sel}${ur} · longpress=меню · autosave 5s`;
+    const grid = ` · сетка ${editor2State.gridSnap}${editor2State.snapEnabled ? '🔒' : '🔓'}`; // I3
+    st.textContent = `${mode} · b=${beat.toFixed(2)} · ${Math.round(editor2State.zoom * 100)}% · об:${currentLevelData.objects.length}${sel}${ur}${grid} · longpress=меню · autosave 5s`;
 }
 
 // --- Шаг 2: вход/выход,.canvas, сетка, zoom/pan/pinch ---
@@ -3559,7 +3604,7 @@ function e2ScreenFromWorld(wx, wy) {
 }
 function e2Snap(wx, wy) {
     return {
-        beat: Math.max(0, Math.round(wx / CONFIG.pixelsPerBeat / GRID_SNAP_BEAT) * GRID_SNAP_BEAT),
+        beat: editor2State.snapEnabled ? Math.max(0, Math.round(wx / CONFIG.pixelsPerBeat / editor2State.gridSnap) * editor2State.gridSnap) : Math.max(0, wx / CONFIG.pixelsPerBeat),
         y: Math.max(0, Math.round(wy / E2_UNIT) * E2_UNIT),
     };
 }
@@ -3640,9 +3685,10 @@ function e2Draw() {
 
     // Сетка по битам (яркие целые / тусклые полу / очень тусклые четверти)
     const ppb = CONFIG.pixelsPerBeat * editor2State.zoom;
-    const b0 = Math.max(0, Math.floor(editor2State.camX / CONFIG.pixelsPerBeat / GRID_SNAP_BEAT) * GRID_SNAP_BEAT);
-    const b1 = b0 + (w / CONFIG.pixelsPerBeat / editor2State.zoom) + GRID_SNAP_BEAT * 2;
-    for (let b = b0; b <= b1; b += GRID_SNAP_BEAT) {
+    const gs = editor2State.gridSnap; // I3: не конфликтуем с ctx-переменной g
+    const b0 = Math.max(0, Math.floor(editor2State.camX / CONFIG.pixelsPerBeat / gs) * gs);
+    const b1 = b0 + (w / CONFIG.pixelsPerBeat / editor2State.zoom) + gs * 2;
+    for (let b = b0; b <= b1; b += gs) {
         const sx = (b * CONFIG.pixelsPerBeat - editor2State.camX) * editor2State.zoom;
         const whole = Math.abs(b - Math.round(b)) < 1e-6;
         const half = Math.abs(b * 2 - Math.round(b * 2)) < 1e-6;
@@ -3892,11 +3938,34 @@ function e2DuplicateSelected() {
     if (idx < 0 || !currentLevelData.objects[idx]) return;
     const o = JSON.parse(JSON.stringify(currentLevelData.objects[idx]));
     if (o.id) o.id = ++uidCounter;
-    o.beat += GRID_SNAP_BEAT;
+    o.beat += editor2State.gridSnap;
     e2PushUndo({ action: 'place', obj: JSON.parse(JSON.stringify(o)), index: idx + 1 });
     currentLevelData.objects.splice(idx + 1, 0, o);
     rebuildLevel(currentLevelData);
     closeE2Context();
+}
+// I3: внутренний буфер copy/paste (без системного clipboard — работает на мобильных)
+function e2Copy() {
+    const idx = editor2State.selectedIdx;
+    if (idx < 0 || !currentLevelData.objects[idx]) return false;
+    editor2State.clipboard = JSON.parse(JSON.stringify(currentLevelData.objects[idx]));
+    if (typeof showStatus === 'function') showStatus('⧉ Скопировано');
+    return true;
+}
+function e2Paste() {
+    const c = editor2State.clipboard;
+    if (!c) return false;
+    const o = JSON.parse(JSON.stringify(c));
+    if (o.id) o.id = ++uidCounter;
+    o.beat += editor2State.gridSnap;
+    const idx = Math.max(0, editor2State.selectedIdx + 1);
+    e2PushUndo({ action: 'place', obj: JSON.parse(JSON.stringify(o)), index: idx });
+    currentLevelData.objects.splice(idx, 0, o);
+    editor2State.selectedIdx = idx;
+    rebuildLevel(currentLevelData);
+    e2Draw();
+    if (typeof showStatus === 'function') showStatus('📋 Вставлено');
+    return true;
 }
 function e2DeleteSelected() {
     const idx = editor2State.selectedIdx;
@@ -3923,6 +3992,9 @@ function e2PropsSelected() {
         artBtn.style.display = o.type === 'coin' ? '' : 'none';
         artBtn.textContent = `🎯 Артефакт: ${objectArtifact(o).name}`;
     }
+    const gEl = document.getElementById('e2-ctx-group'), lEl = document.getElementById('e2-ctx-layer');
+    if (gEl) gEl.value = o.groupId || 0; // I2
+    if (lEl) lEl.value = o.layer || 0;
 }
 function e2ApplyProps() {
     const idx = editor2State.selectedIdx;
@@ -3932,7 +4004,10 @@ function e2ApplyProps() {
     const beat = parseFloat(inp.value);
     if (Number.isFinite(beat)) {
         const prev = JSON.parse(JSON.stringify(o));
-        o.beat = Math.max(0, Math.round(beat / GRID_SNAP_BEAT) * GRID_SNAP_BEAT);
+        o.beat = editor2State.snapEnabled ? Math.max(0, Math.round(beat / editor2State.gridSnap) * editor2State.gridSnap) : Math.max(0, beat);
+        const gEl = document.getElementById('e2-ctx-group'), lEl = document.getElementById('e2-ctx-layer'); // I2
+        if (gEl) o.groupId = Math.max(0, parseInt(gEl.value, 10) || 0);
+        if (lEl) { o.layer = parseInt(lEl.value, 10) || 0; o.z = o.layer; }
         e2PushUndo({ action: 'change', obj: JSON.parse(JSON.stringify(o)), prevObj: prev, index: idx });
         rebuildLevel(currentLevelData);
     }
@@ -4251,6 +4326,14 @@ function maybeAutosave() {
     bind('e2-undo', e2Undo);
     bind('e2-redo', e2Redo);
     bind('e2-gen', generateIntoEditor);
+    bind('e2-snap', () => { editor2State.snapEnabled = !editor2State.snapEnabled; updateEditor2Status(); });
+    bind('e2-grid', () => {
+        const steps = [0.25, 0.5, 1];
+        editor2State.gridSnap = steps[(steps.indexOf(editor2State.gridSnap) + 1) % steps.length];
+        updateEditor2Status(); e2Draw();
+    });
+    bind('e2-copy', e2Copy);
+    bind('e2-paste', e2Paste);
     bind('e2-loc', toggleE2Locations);
     bind('e2-sound', toggleE2Sound);
     bind('e2-wave', () => { editor2State.showWave = !editor2State.showWave; e2Draw(); });
@@ -4614,6 +4697,18 @@ zInput.addEventListener('change', () => {
     updateObjectList();
 });
 updateUndoButtons();
+
+// I3: горячие клавиши editor2 (copy/paste/snap/grid)
+window.addEventListener('keydown', (e) => {
+    if (!editor2State.open) return;
+    const inField = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
+    if (inField) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'c') { e.preventDefault(); e2Copy(); }
+    else if ((e.ctrlKey || e.metaKey) && k === 'v') { e.preventDefault(); e2Paste(); }
+    else if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) e2Redo(); else e2Undo(); }
+    else if (k === 'g' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); editor2State.snapEnabled = !editor2State.snapEnabled; updateEditor2Status(); }
+});
 
 // ---- G3: горячие клавиши редактора ----
 window.addEventListener('keydown', (e) => {
