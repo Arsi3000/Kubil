@@ -117,6 +117,10 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #editor2-palette .palette-item .pi-label { font-size: 10px; color: #9fb3cc; }
 #editor2-palette .palette-item.active { border-color: #34d399; background: rgba(52,211,153,.2); }
 #editor2-palette .palette-item.active .pi-label { color: #d1fae5; }
+.pi-icon{display:flex;align-items:center;justify-content:center;height:24px}
+.pi-icon .ic,.tab-label + .ic,#editor2-tabs .ic{width:20px;height:20px}
+.letter-ico{font-size:18px;font-weight:800;line-height:1;color:currentColor;
+    font-family:ui-monospace,monospace;text-shadow:0 0 10px currentColor}
 #editor2-status { position: absolute; top: 6px; left: 8px; font-size: 12px; color: #9fb3cc;
                   pointer-events: none; text-shadow: 0 1px 2px #000; }
 /* Шаг 8: inline-меню по long-press (без модальных окон) */
@@ -157,12 +161,216 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #location-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 #location-banner .loc-name { font-size: 34px; font-weight: 800; letter-spacing: 8px; text-shadow: 0 0 18px currentColor; white-space: nowrap; }
 #location-banner .loc-sub { font-size: 12px; letter-spacing: 4px; margin-top: 6px; color: #cbd5e1; }
+
+/* ===================== STYLE PASS — единая стилистика ===================== */
+:root{
+  --bg:#070d18; --panel:rgba(12,20,36,.86); --panel-2:rgba(16,27,46,.94);
+  --line:rgba(148,180,230,.18); --line-strong:rgba(94,234,212,.55);
+  --txt:#e8f0fb; --muted:#93a8c4; --accent:#5eead4; --accent-2:#60a5fa;
+  --violet:#a78bfa; --amber:#fbbf24; --radius:14px; --radius-sm:10px;
+  --shadow:0 12px 36px rgba(0,0,0,.5);
+}
+.svg-sprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.ic{width:18px;height:18px;flex:0 0 auto;stroke:currentColor;fill:none;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.ic.sm{width:15px;height:15px}
+.ic.lg{width:22px;height:22px}
+button,select,input,textarea{font-family:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,
+textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+       box-shadow:var(--shadow);backdrop-filter:blur(14px) saturate(1.15)}
+
+/* HUD — стеклянная карточка вместо голого текста */
+#ui{top:14px;left:14px;padding:10px 14px;font-size:12.5px;line-height:1.65;
+    background:linear-gradient(180deg,rgba(10,18,32,.86),rgba(10,18,32,.5));
+    border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(9px);
+    box-shadow:0 8px 26px rgba(0,0,0,.35);letter-spacing:.2px}
+#ui span{color:#fff;font-weight:700;text-shadow:none}
+#relic-combo,#relic-combo span{color:var(--accent)}
+
+/* Верхняя панель — пилюлевидные кнопки с иконками */
+#top-controls{padding:6px;gap:6px;border-radius:var(--radius)}
+#top-controls button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;
+    min-height:42px;border-radius:var(--radius-sm);font-size:12.5px;letter-spacing:.3px;
+    background:linear-gradient(180deg,rgba(96,165,250,.2),rgba(96,165,250,.1));
+    border:1px solid var(--line);color:var(--txt);transition:transform .15s,background .15s,border-color .15s}
+#top-controls button:hover{transform:translateY(-1px);background:rgba(96,165,250,.38);border-color:var(--accent-2)}
+#top-controls button .ic{width:16px;height:16px}
+#top-controls button[data-active="1"]{border-color:var(--accent);color:var(--accent)}
+
+/* Режим / гравитация — аккуратные неоновые пилюли */
+#mode-indicator{display:flex;align-items:center;gap:8px;top:16px;padding:8px 20px;
+    background:var(--panel);border:1px solid currentColor;border-radius:999px;
+    backdrop-filter:blur(8px);font-size:12px;letter-spacing:2.5px;box-shadow:0 0 22px rgba(94,234,212,.25)}
+#mode-indicator .ic{width:16px;height:16px}
+#gravity-indicator{border-radius:999px;letter-spacing:.6px;background:var(--panel)}
+
+/* Баннеры */
+#daily-banner{border-radius:var(--radius-sm);backdrop-filter:blur(8px);letter-spacing:.2px}
+#cp-flash{letter-spacing:5px}
+#location-banner{border-radius:4px;backdrop-filter:blur(6px)}
+#location-banner .loc-name{letter-spacing:6px}
+
+/* Стартовые кнопки — градиент + мягкое свечение, отклик при нажатии */
+#start-btn,#resume-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    padding:14px 38px;border-radius:999px;font-size:17px;letter-spacing:1.4px;text-transform:uppercase;
+    background:linear-gradient(135deg,#22d3ee,#3b82f6);color:#04202a;
+    border:1px solid rgba(255,255,255,.35);
+    box-shadow:0 6px 28px rgba(56,189,248,.45),inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .14s,box-shadow .14s,filter .14s}
+#start-btn:hover,#resume-btn:hover{transform:translateX(-50%) translateY(-2px);filter:brightness(1.08)}
+#resume-btn{background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 6px 28px rgba(52,211,153,.4)}
+#start-btn:active,#resume-btn:active{transform:translateX(-50%) scale(.96)}
+
+/* Панель паузы */
+#pause-overlay{border-radius:18px;padding:30px 42px;backdrop-filter:blur(16px)}
+#pause-overlay h2{font-size:26px;letter-spacing:8px;font-weight:800}
+#pause-overlay button{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:999px;
+    background:linear-gradient(135deg,#5eead4,#0ea5e9);font-size:13px;letter-spacing:.6px;
+    transition:transform .14s,filter .14s}
+#pause-overlay button:hover{transform:translateY(-2px);filter:brightness(1.08)}
+#pause-overlay button.secondary{background:rgba(148,163,184,.2);border:1px solid var(--line)}
+
+/* Настройки и реплей — стеклянные панели */
+#settings,#replay-panel{border-radius:var(--radius);backdrop-filter:blur(14px) saturate(1.15)}
+#settings{padding:14px 16px}
+#settings .row{min-height:34px;padding:3px 0}
+#settings label{color:var(--muted);font-size:12px;letter-spacing:.2px;display:inline-flex;align-items:center;gap:7px}
+#settings button{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    background:linear-gradient(180deg,#3b82f6,#2563eb);border:1px solid rgba(255,255,255,.15);
+    border-radius:8px;padding:7px 11px;min-height:34px;transition:filter .14s,transform .14s}
+#settings button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+#settings select,#settings input[type=number],
+#replay-panel textarea,select,input[type=number]{
+    background:#0b1626;color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:5px 8px;transition:border-color .15s}
+#settings select:hover,#settings input[type=number]:hover{border-color:var(--line-strong)}
+#music-status{font-size:11px;letter-spacing:.4px;line-height:1.5}
+
+/* Плавные переключатели вместо «сырых» чекбоксов */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 auto;
+    width:38px;height:22px;border-radius:999px;background:#26364f;
+    border:1px solid var(--line);cursor:pointer;transition:background .18s,border-color .18s;vertical-align:middle}
+input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;
+    border-radius:50%;background:#8fa6c4;box-shadow:0 1px 3px rgba(0,0,0,.5);transition:left .18s,background .18s}
+input[type=checkbox]:checked{background:linear-gradient(90deg,#f43f5e,#fb923c);border-color:#fb923c;
+    box-shadow:0 0 10px rgba(244,63,94,.35)}
+input[type=checkbox]:checked::after{left:18px;background:#fff}
+#practice-row.active label{color:var(--violet)}
+
+/* Реплей-театр */
+#replay-panel h3{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:1.6px;text-transform:uppercase}
+#replay-panel .row{gap:6px}
+#replay-panel button{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;min-height:34px;
+    border-radius:8px;transition:filter .14s,transform .14s}
+#replay-panel button:hover{filter:brightness(1.14);transform:translateY(-1px)}
+#replay-panel button.active{background:linear-gradient(135deg,#5eead4,#0ea5e9);color:#04202a;border-color:var(--accent)}
+#replay-panel input[type=range],#settings input[type=range]{accent-color:var(--accent)}
+
+/* Редактор v2 — панель инструментов и палитра */
+#editor2{background:radial-gradient(1200px 600px at 50% -20%,#10233b,#060b16 70%)}
+#editor2-toolbar{padding:0 10px;gap:5px;backdrop-filter:blur(12px)}
+#editor2-toolbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    width:46px;height:42px;padding:2px 0;border-radius:10px;
+    background:linear-gradient(180deg,rgba(96,165,250,.16),rgba(96,165,250,.07));
+    border:1px solid var(--line);color:var(--txt);transition:transform .14s,background .14s,border-color .14s,box-shadow .14s}
+#editor2-toolbar button:hover{transform:translateY(-2px);background:rgba(96,165,250,.32);border-color:var(--accent-2)}
+#editor2-toolbar button:active{transform:translateY(0) scale(.95)}
+#editor2-toolbar button.active,#editor2-toolbar button[data-active="1"]{
+    background:linear-gradient(180deg,rgba(94,234,212,.3),rgba(94,234,212,.12));
+    border-color:var(--accent);box-shadow:0 0 14px rgba(94,234,212,.25)}
+#editor2-toolbar button .tb-label{font-size:9px;letter-spacing:.4px;color:var(--muted)}
+#editor2-toolbar .title{font-size:13px;letter-spacing:3px;text-transform:uppercase;
+    color:var(--accent);text-shadow:0 0 14px rgba(94,234,212,.5)}
+#editor2-tabs,#editor2-palette{backdrop-filter:blur(12px)}
+#editor2-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-width:58px;height:44px;border-radius:10px;transition:transform .14s,background .14s,border-color .14s}
+#editor2-tabs button:hover{transform:translateY(-2px);background:rgba(96,165,250,.22)}
+#editor2-tabs button.active{background:linear-gradient(180deg,#5eead4,#0891b2);color:#04202a;
+    border-color:var(--accent);box-shadow:0 4px 14px rgba(94,234,212,.3)}
+#editor2-tabs button.active .tab-label{color:#04202a}
+#editor2-palette .palette-item{border-radius:12px;transition:transform .14s,border-color .14s,background .14s,box-shadow .14s}
+#editor2-palette .palette-item:hover{transform:translateY(-3px);border-color:var(--accent-2);
+    background:rgba(96,165,250,.24)}
+#editor2-palette .palette-item.active{border-color:var(--accent);
+    background:linear-gradient(180deg,rgba(52,211,153,.3),rgba(52,211,153,.12));
+    box-shadow:0 0 16px rgba(52,211,153,.3)}
+#editor2-status{font-size:11px;letter-spacing:.3px;background:rgba(8,14,26,.6);
+    padding:5px 9px;border-radius:8px;border:1px solid var(--line)}
+#e2-context{border-radius:12px;padding:6px;backdrop-filter:blur(16px);box-shadow:var(--shadow)}
+#e2-context button{display:flex;align-items:center;gap:9px;border-radius:8px;transition:background .14s}
+#e2-test-banner{letter-spacing:1.4px;font-weight:800;font-size:12px;text-transform:uppercase}
+#e2-loc-panel,#e2-sound-panel{border-radius:12px!important;backdrop-filter:blur(14px);box-shadow:var(--shadow)}
+#e2-loc-panel button,#e2-sound-panel button{border-radius:7px;padding:5px 9px;transition:background .14s}
+#e2-loc-panel button:hover,#e2-sound-panel button:hover{background:rgba(96,165,250,.2)}
+
+/* Буфы, индикаторы, счётчики */
+#buff-bar{gap:7px}
+#buff-bar .buff{border-radius:11px;background:linear-gradient(180deg,rgba(16,27,46,.9),rgba(9,16,30,.82));
+    backdrop-filter:blur(8px);box-shadow:0 3px 12px rgba(0,0,0,.4)}
+#buff-bar .buff .ic{width:18px;height:18px;vertical-align:-5px}
+#beat-indicator{box-shadow:0 0 10px currentColor}
+
+/* Полосы прокрутки */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(96,165,250,.35);border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:rgba(96,165,250,.6)}
+
+/* Доступность: меньше анимации по запросу системы */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important}
+}
+/* Узкие экраны: HUD компактнее, верхняя панель не наезжает */
+@media (max-width:520px){
+  #ui{font-size:11px;padding:8px 10px;line-height:1.5}
+  #top-controls button{padding:7px 9px;font-size:11px}
+  #top-controls button .btn-label{display:none}
+  #mode-indicator{font-size:10px;letter-spacing:1.5px;padding:7px 14px}
+}
 </style>
 </head>
 <body>
+<!-- Единый набор иконок: тонкая линия, currentColor, без внешних зависимостей -->
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-theater" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V10m0-3.5a1.5 1.5 0 0 1 3 0V11m0-2a1.5 1.5 0 0 1 3 0v5.5c0 4-2.5 6.5-6.5 6.5h-1c-2.2 0-3.2-1-4.5-2.8L4 13.2a1.6 1.6 0 0 1 2.7-1.7L8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h9a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12h-9a6 6 0 0 0-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.2 8.2 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c2 0 2-6 4-6s2 12 4 12 2-14 4-14 2 12 4 12 2-4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4 12 3-8 2 2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3h1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 3v6h9V3M7 21v-7h10v7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1.1 2-2 0-1.2-1-1.5-1-2.5 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor"/><circle cx="10" cy="7" r="1.1" fill="currentColor"/><circle cx="15" cy="7.5" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4m0 0h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l9-9 2 2-2 2 1.5 1.5-2 2-1.5-1.5-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3l9.5 17H2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 6.5v11M9.5 9.2c0-1.3 1.1-2.2 2.5-2.2s2.5.9 2.5 2.2-1.1 2-2.5 2.3-2.5 1-2.5 2.3 1.1 2.2 2.5 2.2 2.5-.9 2.5-2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 <canvas id="game"></canvas>
-<div id="mode-indicator">🟦 КУБ</div>
-<div id="gravity-indicator">🔄 Гравитация перевёрнута</div>
+<div id="mode-indicator"><svg class="ic"><use href="#i-palette"/></svg><span id="mode-icon-label">КУБ</span></div>
+<div id="gravity-indicator"><svg class="ic sm"><use href="#i-restart"/></svg> Гравитация перевёрнута</div>
 <div id="location-banner"><div class="loc-name">DUST II</div><div class="loc-sub">ЛОКАЦИЯ</div></div>
 <div id="voice-subtitle" style="position:absolute;left:50%;bottom:80px;transform:translateX(-50%);
      background:rgba(0,0,0,.7);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;
@@ -180,22 +388,22 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     Практика: <span id="practice-state">выкл</span> · ЧП: <span id="cp-count">0</span> · Смертей: <span id="practice-deaths">0</span>
 </div>
 <div id="top-controls">
-    <button id="pause-btn" title="Пауза / Продолжить (Esc)">⏸ Пауза</button>
-    <button id="settings-btn" title="Настройки">⚙ Настройки</button>
-    <button id="replay-btn" title="Реплей-театр">🎬 Театр</button>
+    <button id="pause-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg><span class="btn-label">Пауза</span></button>
+    <button id="settings-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg><span class="btn-label">Настройки</span></button>
+    <button id="replay-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg><span class="btn-label">Театр</span></button>
 </div>
-<div id="daily-banner" title="Уровень дня — нажмите, чтобы загрузить">📅 Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></div>
+<div id="daily-banner" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></div>
 <div id="replay-panel">
-    <h3>🎬 Реплей-театр</h3>
+    <h3><svg class="ic sm"><use href="#i-theater"/></svg> Реплей-театр</h3>
     <textarea id="replay-input" placeholder="Вставьте строку GR1:..."></textarea>
     <div class="row">
-        <button id="replay-watch">▶ Смотреть</button>
-        <button id="replay-copy">⧉ Мой реплей</button>
-        <button id="replay-clear">✕ Очистить</button>
+        <button id="replay-watch"><svg class="ic sm"><use href="#i-play"/></svg> Смотреть</button>
+        <button id="replay-copy"><svg class="ic sm"><use href="#i-copy"/></svg> Мой реплей</button>
+        <button id="replay-clear"><svg class="ic sm"><use href="#i-x"/></svg> Очистить</button>
     </div>
     <div class="row">
         <button data-speed="0.25">0.25×</button><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button>
-        <button id="replay-playpause">⏸</button>
+        <button id="replay-playpause" title="Воспроизвести / пауза"><svg class="ic sm"><use href="#i-pause"/></svg></button>
     </div>
     <input id="replay-scrub" type="range" min="0" max="1000" value="0">
     <div class="status" id="replay-status">Вставьте реплей или скопируйте свой.</div>
@@ -203,21 +411,21 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 <div id="pause-overlay">
     <h2>ПАУЗА</h2>
     <p>Музыка и уровень остановлены</p>
-    <button id="pause-resume">▶ Продолжить</button>
-    <button id="pause-restart" class="secondary">↻ Заново</button>
+    <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
+    <button id="pause-restart" class="secondary"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
 </div>
 <!-- BUG-016 fix: мёртвый старый редактор (заменён #editor2) — скрыт из DOM/доступа -->
 <div id="editor" hidden aria-hidden="true">
     <h3>Редактор уровней</h3>
     <div class="tool-grid">
-        <div class="tool-btn active" data-tool="select">👆 Выбрать</div>
-        <div class="tool-btn" data-tool="spike">🔺 Шип</div>
-        <div class="tool-btn" data-tool="block">🟦 Блок</div>
-        <div class="tool-btn" data-tool="portal">🟣 Портал</div>
-        <div class="tool-btn" data-tool="orb">🟡 Орб</div>
-        <div class="tool-btn" data-tool="relic">💠 Реликвия</div>
-        <div class="tool-btn" data-tool="remove">❌ Удал</div>
-        <div class="tool-btn" data-tool="move">✋ Перем</div>
+        <div class="tool-btn active" data-tool="select">Выбрать</div>
+        <div class="tool-btn" data-tool="spike">Шип</div>
+        <div class="tool-btn" data-tool="block">Блок</div>
+        <div class="tool-btn" data-tool="portal">Портал</div>
+        <div class="tool-btn" data-tool="orb">Орб</div>
+        <div class="tool-btn" data-tool="relic">Реликвия</div>
+        <div class="tool-btn" data-tool="remove">Удал</div>
+        <div class="tool-btn" data-tool="move">Перем</div>
     </div>
     <div class="editor-row">
         <button id="undo-btn" title="Ctrl+Z">↶ Отменить</button>
@@ -246,7 +454,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 <div id="settings">
     <div class="row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></div>
     <div class="row"><label for="offset">Сдвиг, мс</label><input id="offset" type="number" step="10" min="-500" max="500" value="0"></div>
-    <div class="row"><label for="bpm-input">BPM</label><input id="bpm-input" type="number" min="80" max="200" step="1" value="128"><button id="bpm-detect" title="Определить BPM загруженного mp3">🔍</button></div>
+    <div class="row"><label for="bpm-input">BPM</label><input id="bpm-input" type="number" min="80" max="200" step="1" value="128"><button id="bpm-detect" title="Определить BPM загруженного mp3"><svg class="ic sm"><use href="#i-search"/></svg></button></div>
     <div class="row"><label for="difficulty-sel">Сложность</label><select id="difficulty-sel">
         <option value="easy">Easy ★</option><option value="normal">Normal ★★</option>
         <option value="hard">Hard ★★★</option><option value="harder">Harder ★★★★</option>
@@ -254,31 +462,31 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
         <option value="medium_demon">Medium Demon ★★★★★★★★★★</option><option value="hard_demon">Hard Demon ★★★★★★★★★★</option>
         <option value="insane_demon">Insane Demon ★★★★★★★★★★</option><option value="extreme_demon">Extreme Demon ★★★★★★★★★★</option>
     </select></div>
-    <div class="row" id="practice-row"><label for="practice-toggle">🟣 Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
-    <div class="row"><label for="cam-zoom">🔍 Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
-    <div class="row"><label for="cam-shake">💥 Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
-    <div class="row"><label for="skin-sel">🎨 Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
-    <div class="row"><button id="editor-btn">Редактор</button></div>
-    <div id="music-status">🎵 Проверка...</div>
+    <div class="row" id="practice-row"><label for="practice-toggle"><svg class="ic sm"><use href="#i-flag"/></svg> Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
+    <div class="row"><label for="cam-zoom"><svg class="ic sm"><use href="#i-search"/></svg> Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
+    <div class="row"><label for="cam-shake"><svg class="ic sm"><use href="#i-pulse"/></svg> Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
+    <div class="row"><label for="skin-sel"><svg class="ic sm"><use href="#i-palette"/></svg> Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
+    <div class="row"><button id="editor-btn"><svg class="ic sm"><use href="#i-grid"/></svg> Редактор</button></div>
+    <div id="music-status"><svg class="ic sm"><use href="#i-music"/></svg> Проверка...</div>
 </div>
 <!-- ==== Editor v2: tap-tap редактор (шаги 1–5) ==== -->
 <div id="editor2">
     <div id="editor2-toolbar">
-        <button id="e2-pan" title="Панорамирование">✋<span class="tb-label">рука</span></button>
-        <button id="e2-undo" title="Отменить (Ctrl+Z)">↶<span class="tb-label">отм</span></button>
-        <button id="e2-redo" title="Повторить (Ctrl+Shift+Z)">↷<span class="tb-label">повт</span></button>
-        <button id="e2-gen" title="Сгенерировать уровень">⚙<span class="tb-label">ген</span></button>
-        <button id="e2-snap" title="Привязка к сетке (I3)">🧲<span class="tb-label">снап</span></button>
-        <button id="e2-grid" title="Размер сетки: 0.25 / 0.5 / 1 бита (I3)">⊞<span class="tb-label">сетка</span></button>
-        <button id="e2-copy" title="Копировать (Ctrl+C)">⧉<span class="tb-label">коп</span></button>
-        <button id="e2-paste" title="Вставить (Ctrl+V)">📋<span class="tb-label">вст</span></button>
-        <button id="e2-loc" title="Локации и границы">🗺<span class="tb-label">лок</span></button>
-        <button id="e2-sound" title="Редактор звуков">🔊<span class="tb-label">звук</span></button>
-        <button id="e2-wave" title="DAW: волна трека">〰<span class="tb-label">волна</span></button>
-        <button id="e2-tune" title="Авто-тюнинг сложности">🩺<span class="tb-label">тест</span></button>
-        <button id="e2-save" title="Сохранить">💾<span class="tb-label">сохр</span></button>
-        <button id="e2-test" title="Тест уровня">▶<span class="tb-label">тест</span></button>
-        <button id="e2-exit" title="Выйти">✕<span class="tb-label">вых</span></button>
+        <button id="e2-pan" title="Панорамирование"><svg class="ic"><use href="#i-hand"/></svg><span class="tb-label">рука</span></button>
+        <button id="e2-undo" title="Отменить (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg><span class="tb-label">отм</span></button>
+        <button id="e2-redo" title="Повторить (Ctrl+Shift+Z)"><svg class="ic"><use href="#i-redo"/></svg><span class="tb-label">повт</span></button>
+        <button id="e2-gen" title="Сгенерировать уровень"><svg class="ic"><use href="#i-settings"/></svg><span class="tb-label">ген</span></button>
+        <button id="e2-snap" title="Привязка к сетке (I3)"><svg class="ic"><use href="#i-target"/></svg><span class="tb-label">снап</span></button>
+        <button id="e2-grid" title="Размер сетки: 0.25 / 0.5 / 1 бита (I3)"><svg class="ic"><use href="#i-grid"/></svg><span class="tb-label">сетка</span></button>
+        <button id="e2-copy" title="Копировать (Ctrl+C)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">коп</span></button>
+        <button id="e2-paste" title="Вставить (Ctrl+V)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">вст</span></button>
+        <button id="e2-loc" title="Локации и границы"><svg class="ic"><use href="#i-map"/></svg><span class="tb-label">лок</span></button>
+        <button id="e2-sound" title="Редактор звуков"><svg class="ic"><use href="#i-sound"/></svg><span class="tb-label">звук</span></button>
+        <button id="e2-wave" title="DAW: волна трека"><svg class="ic"><use href="#i-wave"/></svg><span class="tb-label">волна</span></button>
+        <button id="e2-tune" title="Авто-тюнинг сложности"><svg class="ic"><use href="#i-pulse"/></svg><span class="tb-label">тест</span></button>
+        <button id="e2-save" title="Сохранить"><svg class="ic"><use href="#i-save"/></svg><span class="tb-label">сохр</span></button>
+        <button id="e2-test" title="Тест уровня"><svg class="ic"><use href="#i-play"/></svg><span class="tb-label">тест</span></button>
+        <button id="e2-exit" title="Выйти"><svg class="ic"><use href="#i-x"/></svg><span class="tb-label">вых</span></button>
         <span class="title">Редактор</span>
     </div>
     <div id="editor2-canvas-wrap">
@@ -287,39 +495,39 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
         <div id="e2-loc-panel" style="display:none;position:absolute;top:6px;right:6px;z-index:5;
              background:rgba(8,14,26,.96);border:1px solid #60a5fa;border-radius:8px;padding:8px;
              font-size:11px;color:#cbd5e1;max-width:250px;max-height:90%;overflow:auto">
-            <div style="color:#fff;margin-bottom:6px">🗺 Локации</div>
+            <div style="color:#fff;margin-bottom:6px"><svg class="ic sm"><use href="#i-map"/></svg> Локации</div>
             <div id="e2-loc-list"></div>
             <button id="e2-loc-add" style="margin-top:6px;color:#34d399">+ Локация</button>
-            <button id="e2-loc-close" style="color:#f87171">✕</button>
+            <button id="e2-loc-close" style="color:#f87171" title="Закрыть"><svg class="ic sm"><use href="#i-x"/></svg></button>
         </div>
         <div id="e2-sound-panel" style="display:none;position:absolute;top:6px;left:6px;z-index:5;
              background:rgba(8,14,26,.96);border:1px solid #a855f7;border-radius:8px;padding:8px;
              font-size:11px;color:#cbd5e1;width:230px;max-height:90%;overflow:auto">
-            <div style="color:#fff;margin-bottom:6px">🔊 Редактор звуков</div>
+            <div style="color:#fff;margin-bottom:6px"><svg class="ic sm"><use href="#i-sound"/></svg> Редактор звуков</div>
             <div id="e2-sound-body"></div>
-            <button id="e2-sound-preview" style="color:#34d399;margin-top:6px">▶ Preview 4 такта</button>
-            <button id="e2-sound-close" style="color:#f87171">✕</button>
+            <button id="e2-sound-preview" style="color:#34d399;margin-top:6px"><svg class="ic sm"><use href="#i-play"/></svg> Preview 4 такта</button>
+            <button id="e2-sound-close" style="color:#f87171" title="Закрыть"><svg class="ic sm"><use href="#i-x"/></svg></button>
             <div id="e2-voice" style="margin-top:6px;border-top:1px solid #334155;padding-top:6px">
-                <div style="color:#93c5fd">🎙 Голосовые комменты</div>
+                <div style="color:#93c5fd"><svg class="ic sm"><use href="#i-mic"/></svg> Голосовые комменты</div>
                 <div id="e2-voice-list"></div>
                 <button id="e2-voice-rec" style="color:#f87171">● Записать на бите</button>
-                <button id="e2-voice-cancel" style="color:#94a3b8" title="Отменить запись">✕ Отмена</button>
+                <button id="e2-voice-cancel" style="color:#94a3b8" title="Отменить запись"><svg class="ic sm"><use href="#i-x"/></svg> Отмена</button>
             </div>
         </div>
         <div id="e2-context">
             <div class="ctx-title" id="e2-ctx-title">Объект</div>
-            <button id="e2-ctx-dup">⧉ Дублировать</button>
-            <button id="e2-ctx-del">🗑 Удалить</button>
-            <button id="e2-ctx-props">⚙ Свойства</button>
+            <button id="e2-ctx-dup"><svg class="ic sm"><use href="#i-copy"/></svg> Дублировать</button>
+            <button id="e2-ctx-del"><svg class="ic sm"><use href="#i-trash"/></svg> Удалить</button>
+            <button id="e2-ctx-props"><svg class="ic sm"><use href="#i-settings"/></svg> Свойства</button>
             <div id="e2-ctx-inline" style="display:none;padding:6px 10px;font-size:11px;color:#9fb3cc">
                 <label>Бит: <input id="e2-ctx-beat" type="number" step="0.25" min="0"
                        style="width:64px;background:#0b1424;color:#e6eef7;border:1px solid #60a5fa;border-radius:4px"></label>
                 <button id="e2-ctx-apply" style="margin-top:4px;color:#34d399">Применить</button>
-                <button id="e2-ctx-art" style="margin-top:4px;color:#fbbf24">🎯 Артефакт: AWP</button>
+                <button id="e2-ctx-art" style="margin-top:4px;color:#fbbf24"><svg class="ic sm"><use href="#i-target"/></svg> Артефакт: AWP</button>
                 <div style="margin-top:4px">I2: <label>Группа <input id="e2-ctx-group" type="number" min="0" step="1" style="width:52px;background:#0b1424;color:#e6eef7;border:1px solid #a78bfa;border-radius:4px"></label>
                      <label>Слой <input id="e2-ctx-layer" type="number" min="-3" max="9" step="1" style="width:52px;background:#0b1424;color:#e6eef7;border:1px solid #a78bfa;border-radius:4px"></label></div>
             </div>
-            <button id="e2-ctx-close">✕ Закрыть</button>
+            <button id="e2-ctx-close"><svg class="ic sm"><use href="#i-x"/></svg> Закрыть</button>
         </div>
     </div>
     <div id="editor2-tabs"></div>
@@ -328,12 +536,12 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 <div id="beat-indicator"></div>
 <div id="e2-test-banner">▶ ТЕСТ УРОВНЯ — нажми R или умри, чтобы вернуться</div>
 <div id="buff-bar"></div>
-<div id="cp-flash">✔ ЧЕКПОИНТ</div>
+<div id="cp-flash"><svg class="ic sm"><use href="#i-check"/></svg> ЧЕКПОИНТ</div>
 <!-- K2: обучение — подсказка после 2 смертей в начале уровня -->
 <div id="tutorial-hint" style="position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:15;
   padding:12px 26px;background:rgba(6,10,20,.85);border:1px solid #60a5fa;border-radius:12px;
   color:#e6eef7;font-size:16px;font-weight:700;letter-spacing:1px;pointer-events:none;
-  opacity:0;transition:opacity .25s;white-space:nowrap">👆 Тап / Space — прыжок</div>
+  opacity:0;transition:opacity .25s;white-space:nowrap"><svg class="ic sm"><use href="#i-hand"/></svg> Тап / Space — прыжок</div>
 <button id="start-btn">Начать</button>
 <button id="resume-btn">Продолжить</button>
 
@@ -846,6 +1054,21 @@ const startBtn = document.getElementById('start-btn');
 const resumeBtn = document.getElementById('resume-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const settingsBtn = document.getElementById('settings-btn');
+// Единый helpers для кнопок с иконкой: сохраняет SVG, меняет только подпись.
+// Иконка каталога: SVG по id или стильная буква (D/J/S/H/F).
+function iconMarkup(ico) {
+    if (!ico) return '';
+    if (ico.startsWith('t-')) return `<span class="letter-ico">${ico.slice(2)}</span>`;
+    return `<svg class="ic lg"><use href="#${ico}"/></svg>`;
+}
+function setButtonContent(btn, ico, label) {
+    if (!btn) return;
+    let use = btn.querySelector('use');
+    if (!use) { btn.innerHTML = `<svg class="ic"><use href="#${ico}"/></svg><span class="btn-label"></span>`; use = btn.querySelector('use'); }
+    use.setAttribute('href', '#' + ico);
+    const lab = btn.querySelector('.btn-label');
+    if (lab) lab.textContent = label;
+}
 const pauseOverlay = document.getElementById('pause-overlay');
 const pauseResumeBtn = document.getElementById('pause-resume');
 const pauseRestartBtn = document.getElementById('pause-restart');
@@ -904,6 +1127,15 @@ const locationBanner = document.getElementById('location-banner');
 const locNameEl = locationBanner.querySelector('.loc-name');
 const locSubEl = locationBanner.querySelector('.loc-sub');
 const musicStatusEl = document.getElementById('music-status');
+function setMusicStatus(text, ico) {
+    if (!musicStatusEl) return;
+    musicStatusEl.textContent = '';
+    if (ico) { const s = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        s.setAttribute('class','ic sm'); const u = document.createElementNS('http://www.w3.org/2000/svg','use');
+        u.setAttribute('href','#' + ico); s.appendChild(u); musicStatusEl.appendChild(s);
+        musicStatusEl.appendChild(document.createTextNode(' ')); }
+    musicStatusEl.appendChild(document.createTextNode(text));
+}
 
 function updateMusicStatus(isMp3, chainResult) {
     if (!musicStatusEl) return;
@@ -916,11 +1148,11 @@ function updateMusicStatus(isMp3, chainResult) {
             } catch (e) { host = 'mp3'; }
         }
         const skipped = chainResult && chainResult.tried ? chainResult.tried.length : 0;
-        musicStatusEl.textContent = '🎵 mp3 · ' + host + (skipped ? ' (после ' + skipped + ' неудач)' : '');
+        setMusicStatus('mp3 · ' + host + (skipped ? ' (после ' + skipped + ' неудач)' : ''), 'i-music');
         musicStatusEl.className = 'mp3';
     } else {
         const tried = chainResult && chainResult.tried ? chainResult.tried.length : 0;
-        musicStatusEl.textContent = '🎹 процедурная (fallback' + (tried ? ', ' + tried + ' URL не сработали' : '') + ')';
+        setMusicStatus('процедурная (fallback' + (tried ? ', ' + tried + ' URL не сработали' : '') + ')', 'i-music');
         musicStatusEl.className = 'proc';
     }
 }
@@ -955,11 +1187,11 @@ CONFIG.speed = CONFIG.pixelsPerBeat * CONFIG.BPM / 60;
 
 // ---- G4: Neon Data Relics (цифровые реликвии, без оружия) ----
 const RELICS = [
-    { key: 'chip',  name: 'ЧИП',       icon: '🔲', color: '#22d3ee' },
-    { key: 'key',   name: 'КЛЮЧ',      icon: '🔑', color: '#a78bfa' },
-    { key: 'core',  name: 'ЯДРО',      icon: '🟣', color: '#f472b6' },
-    { key: 'cell',  name: 'ЯЧЕЙКА',    icon: '🔋', color: '#4ade80' },
-    { key: 'sign',  name: 'СИГНАТУРА', icon: '✍️', color: '#fbbf24' },
+    { key: 'chip',  name: 'ЧИП',       ico: 'i-chip', color: '#22d3ee' },
+    { key: 'key',   name: 'КЛЮЧ',      ico: 'i-key',  color: '#a78bfa' },
+    { key: 'core',  name: 'ЯДРО',      ico: 'i-star',  color: '#f472b6' },
+    { key: 'cell',  name: 'ЯЧЕЙКА',    ico: 'i-bolt',  color: '#4ade80' },
+    { key: 'sign',  name: 'СИГНАТУРА', ico: 'i-flag',  color: '#fbbf24' },
 ];
 // H3: буквенные блоки — высота (в юнитах) и цвет по букве
 const BLOCK_LETTERS = { D: 1, J: 2, S: 3, H: 4, F: 5 };
@@ -983,14 +1215,14 @@ function difficultyInfo(key) {
 const RELIC_SCALE = [523.25, 659.25, 783.99, 987.77, 1174.66]; // C5 E5 G5 B5 D6
 // D2: артефакты-скины из SKIN RUSH (вместо монет). id = 1..8.
 const ARTIFACTS = [
-    { id: 1, name: 'AWP',        icon: '🎯', color: '#00ff00' },
-    { id: 2, name: 'AK-47',      icon: '🔫', color: '#ff6600' },
-    { id: 3, name: 'Шлем 3 ур.', icon: '⛑️', color: '#00ffff' },
-    { id: 4, name: 'Аптечка',    icon: '💊', color: '#ff0000' },
-    { id: 5, name: 'Бронежилет', icon: '🦺', color: '#0066ff' },
-    { id: 6, name: 'Дымовая',    icon: '💨', color: '#aaaaaa' },
-    { id: 7, name: 'Сковорода',  icon: '🍳', color: '#ffcc00' },
-    { id: 8, name: 'Парашют',    icon: '🪂', color: '#ff00ff' },
+    { id: 1, name: 'AWP',        icon: 'A', color: '#00ff00' },
+    { id: 2, name: 'AK-47',      icon: 'K', color: '#ff6600' },
+    { id: 3, name: 'Шлем 3 ур.', icon: 'H', color: '#00ffff' },
+    { id: 4, name: 'Аптечка',    icon: '+', color: '#ff0000' },
+    { id: 5, name: 'Бронежилет', icon: 'B', color: '#0066ff' },
+    { id: 6, name: 'Дымовая',    icon: 'D', color: '#aaaaaa' },
+    { id: 7, name: 'Сковорода',  icon: 'P', color: '#ffcc00' },
+    { id: 8, name: 'Парашют',    icon: '↑', color: '#ff00ff' },
 ];
 function artifactInfo(id) {
     const n = ((Number(id) || 1) - 1) % ARTIFACTS.length;
@@ -1026,7 +1258,10 @@ function updateBuffBar() {
         el.className = 'buff';
         el.title = r.name + ' ×' + n;
         el.style.borderColor = r.color;
-        el.textContent = r.icon;
+        const sv = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        sv.setAttribute('class','ic');
+        const u = document.createElementNS('http://www.w3.org/2000/svg','use');
+        u.setAttribute('href','#' + r.ico); sv.appendChild(u); el.appendChild(sv);
         const b = document.createElement('b');
         b.textContent = String(n);
         el.appendChild(b);
@@ -1329,7 +1564,7 @@ function updateBoss(beat) {
         if (b.hp <= 0) {
             bossState = null;
             const st = document.getElementById('editor2-status');
-            if (st) st.textContent = '👾 Босс повержен!';
+            if (st) st.textContent = 'Босс повержен';
             music.sfx('relic', 4);
         }
     }
@@ -1371,15 +1606,15 @@ if (difficultySel) difficultySel.addEventListener('change', () => {
 const bpmDetectBtn = document.getElementById('bpm-detect');
 if (bpmDetectBtn) {
     bpmDetectBtn.addEventListener('click', async () => {
-        if (isRunning) { if (musicStatusEl) musicStatusEl.textContent = '⏸ сначала останови забег'; return; }
+        if (isRunning) { setMusicStatus('сначала останови забег', 'i-pause'); return; }
         if (!music.externalBuffer) {
-            if (musicStatusEl) musicStatusEl.textContent = '⚠ mp3 не загружен — нечего анализировать';
+            setMusicStatus('mp3 не загружен — нечего анализировать', 'i-warning');
             return;
         }
-        if (musicStatusEl) musicStatusEl.textContent = '🔍 анализирую BPM…';
+        setMusicStatus('анализирую BPM…', 'i-search');
         const r = await music.detectBPM(music.externalBuffer);
         if (!r.confidence || r.confidence < 0.25) {
-            if (musicStatusEl) musicStatusEl.textContent = '⚠ не уверен (' + r.bpm + '?), поправь BPM вручную';
+            setMusicStatus('не уверен (' + r.bpm + '?), поправь BPM вручную', 'i-warning');
             return;
         }
         const v = Math.round(Math.max(80, Math.min(200, r.bpm)));
@@ -1389,7 +1624,7 @@ if (bpmDetectBtn) {
         music.setBPM(v);
         bpmInput.value = v;
         bpmEl.textContent = v;
-        if (musicStatusEl) musicStatusEl.textContent = '🔍 BPM ' + v + ' · ув. ' + Math.round(r.confidence * 100) + '% · фаза ' + Math.round((r.offsetSec || 0) * 1000) + 'мс';
+        setMusicStatus('BPM ' + v + ' · ув. ' + Math.round(r.confidence * 100) + '% · фаза ' + Math.round((r.offsetSec || 0) * 1000) + 'мс', 'i-search');
     });
 }
 
@@ -1765,17 +2000,20 @@ function updateCurrentLocation() {
 
 function updateModeIndicator(mode) {
     const data = {
-        cube:   { icon: '🟦', name: 'КУБ',      color: '#0ff' },
-        ship:   { icon: '🚀', name: 'КОРАБЛЬ',  color: '#f0f' },
-        ball:   { icon: '⚽', name: 'ШАР',      color: '#ff0' },
-        ufo:    { icon: '🛸', name: 'НЛО',      color: '#f80' },
-        wave:   { icon: '〰️', name: 'ВОЛНА',    color: '#ff0' },
-        robot:  { icon: '🤖', name: 'РОБОТ',    color: '#f55' },
-        spider: { icon: '🕷️', name: 'ПАУК',     color: '#f55' },
-        swing:  { icon: '🎢', name: 'СВИНГ',    color: '#ff0' },
+        cube:   { ico: 'i-chip',   name: 'КУБ',      color: '#0ff' },
+        ship:   { ico: 'i-bolt',   name: 'КОРАБЛЬ',  color: '#f0f' },
+        ball:   { ico: 'i-target', name: 'ШАР',      color: '#ff0' },
+        ufo:    { ico: 'i-sound',  name: 'НЛО',      color: '#f80' },
+        wave:   { ico: 'i-wave',   name: 'ВОЛНА',    color: '#ff0' },
+        robot:  { ico: 'i-chip',   name: 'РОБОТ',    color: '#f55' },
+        spider: { ico: 'i-grid',   name: 'ПАУК',     color: '#f55' },
+        swing:  { ico: 'i-pulse',  name: 'СВИНГ',    color: '#ff0' },
     };
     const d = data[mode] || data.cube;
-    modeIndicatorEl.textContent = d.icon + ' ' + d.name + (player.mini ? ' · MINI' : ''); // G7
+    const useEl = modeIndicatorEl.querySelector('use');
+    if (useEl) useEl.setAttribute('href', '#' + d.ico);
+    const labelEl = modeIndicatorEl.querySelector('#mode-icon-label');
+    if (labelEl) labelEl.textContent = d.name + (player.mini ? ' · MINI' : ''); // G7
     modeIndicatorEl.style.color = d.color;
     modeIndicatorEl.style.borderColor = d.color;
     modeIndicatorEl.style.textShadow = `0 0 10px ${d.color}`;
@@ -2165,7 +2403,7 @@ resumeBtn.addEventListener('click', async () => {
 if (pauseBtn) pauseBtn.addEventListener('click', () => { togglePause(); });
 if (settingsBtn) settingsBtn.addEventListener('click', () => {
     const open = settingsEl.classList.toggle('open');
-    settingsBtn.textContent = open ? '✕ Закрыть' : '⚙ Настройки';
+    setButtonContent(settingsBtn, open ? 'i-x' : 'i-settings', open ? 'Закрыть' : 'Настройки');
     settingsBtn.style.borderColor = open ? '#60a5fa' : '';
     // При открытии настроек игра тоже встаёт на паузу
     if (open && !paused && isRunning) pauseGame();
@@ -2190,7 +2428,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (settingsEl && settingsEl.classList.contains('open')) {
         settingsEl.classList.remove('open');
-        if (settingsBtn) settingsBtn.textContent = '⚙ Настройки';
+        if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
         return;
     }
     togglePause();
@@ -2511,7 +2749,7 @@ function die(reason = 'spike') {
     // K2: обучение — после 2 ранних смертей подсказываем прыжок
     if (!practiceMode && player.x < 16 * CONFIG.pixelsPerBeat) {
         tutorialDeaths++;
-        if (tutorialDeaths >= 2 && !tutorialShown) showTutorial('👆 Тап / Space — прыжок');
+        if (tutorialDeaths >= 2 && !tutorialShown) showTutorial('Тап / Space — прыжок');
     }
 }
 
@@ -2547,7 +2785,7 @@ function checkPortals(elapsed, dt) {
                 }
             } else if (obj.mode === 'dual') { // K1: вторая иконка с инверсной гравитацией
                 player.dual = true;
-                if (typeof showStatus === 'function') showStatus('👯 Dual mode');
+                if (typeof showStatus === 'function') showStatus('Двойной режим: включён');
             } else if (obj.mode) {
                 setMode(obj.mode);
             }
@@ -2596,7 +2834,7 @@ function applyTrigger(obj) {
         }
     }
     if (typeof updateLevelGeometry === 'function') updateLevelGeometry();
-    if (typeof showStatus === 'function') showStatus('⚡ Триггер: ' + (obj.action || '?') + ' (' + targets.length + ')');
+    if (typeof showStatus === 'function') showStatus('Триггер: ' + (obj.action || '?') + ' (' + targets.length + ')');
 }
 
 // #10: гравитационные зоны — плавный переход gravityDir к gravityTarget.
@@ -2671,7 +2909,7 @@ function update(dt) {
             reachedCheckpoint = crossed;
             respawnBeat = checkpoints[crossed];
             respawnSnapshot = snapshotMode();
-            cpFlash.textContent = '✔ ЧЕКПОИНТ ' + respawnBeat;
+            cpFlash.innerHTML = '<svg class="ic sm"><use href="#i-check"/></svg> ЧЕКПОИНТ ' + respawnBeat;
             cpFlash.classList.add('show');
             cpFlashUntil = music.ctx.currentTime + 0.9;
             music.sfx('coin');
@@ -2720,7 +2958,7 @@ function update(dt) {
         saveGhost(); // F5: сохраняем лучший забег
         clearDeathMarks(); // #7: после победы поле чистое
         // BUG-007 fix: без setTimeout — сразу по аудио-времени, без модального alert
-        if (typeof showStatus === 'function') showStatus('🏁 Уровень пройден!');
+        if (typeof showStatus === 'function') showStatus('Уровень пройден');
         startBtn.disabled = false;
         startBtn.textContent = 'Играть снова';
         startBtn.style.display = 'block';
@@ -3383,67 +3621,67 @@ function drawShipPath(ctx, s) {
 const GRID_SNAP_BEAT = 0.25;   // снап по битам: четверть бита
 const E2_UNIT = 44;            // снап по Y: пиксели на блок
 const OBJECT_CATALOG = {
-    blocks: { icon: '🔷', label: 'Блоки', items: [
-        { type: 'block',      icon: '🟦', label: 'Блок',    defaults: { height: 1 } },
-        { type: 'block',      icon: 'D', label: 'D',       defaults: { letter: 'D' } },
-        { type: 'block',      icon: 'J', label: 'J',       defaults: { letter: 'J' } },
-        { type: 'block',      icon: 'S', label: 'S',       defaults: { letter: 'S' } },
-        { type: 'block',      icon: 'H', label: 'H',       defaults: { letter: 'H' } },
-        { type: 'block',      icon: 'F', label: 'F',       defaults: { letter: 'F' } },
-        { type: 'deco_block', icon: '▫️', label: 'Декор',   defaults: { w: 1, h: 1 } },
-        { type: 'slope',      icon: '📐', label: 'Склон↑',  defaults: { dir: 'up', height: 1 } },
-        { type: 'slope',      icon: '📏', label: 'Склон↓',  defaults: { dir: 'down', height: 1 } },
+    blocks: { ico: 'i-grid', label: 'Блоки', items: [
+        { type: 'block',      ico: 'i-grid', label: 'Блок',    defaults: { height: 1 } },
+        { type: 'block',      ico: 't-D', label: 'D',       defaults: { letter: 'D' } },
+        { type: 'block',      ico: 't-J', label: 'J',       defaults: { letter: 'J' } },
+        { type: 'block',      ico: 't-S', label: 'S',       defaults: { letter: 'S' } },
+        { type: 'block',      ico: 't-H', label: 'H',       defaults: { letter: 'H' } },
+        { type: 'block',      ico: 't-F', label: 'F',       defaults: { letter: 'F' } },
+        { type: 'deco_block', ico: 'i-grid', label: 'Декор',   defaults: { w: 1, h: 1 } },
+        { type: 'slope',      ico: 'i-chevron', label: 'Склон↑',  defaults: { dir: 'up', height: 1 } },
+        { type: 'slope',      ico: 'i-chevron', label: 'Склон↓',  defaults: { dir: 'down', height: 1 } },
     ]},
-    danger: { icon: '⚠️', label: 'Опасности', items: [
-        { type: 'spike',      icon: '🔺', label: 'Шип',     defaults: {} },
-        { type: 'spike_small',icon: '🔻', label: 'Малый',   defaults: {} },
+    danger: { ico: 'i-warning', label: 'Опасности', items: [
+        { type: 'spike',      ico: 'i-warning', label: 'Шип',     defaults: {} },
+        { type: 'spike_small',ico: 'i-warning', label: 'Малый',   defaults: {} },
     ]},
-    secret: { icon: '🔮', label: 'Секреты', items: [
-        { type: 'secret',     icon: '🔮', label: 'Секрет', defaults: {} },
-        { type: 'blindZone',  icon: '🌑', label: 'Слеп.зона', defaults: { toBeat: 8, opacity: 0.85 } },
-        { type: 'trigger',    icon: '⚡', label: 'Триггер', defaults: { action: 'toggle', target: 0 } },
-        { type: 'boss',       icon: '👾', label: 'Босс',   defaults: { bars: 8, hp: 12 } },
-        { type: 'weather',    icon: '🌦️', label: 'Погода', defaults: { kind: 'rain' } },
+    secret: { ico: 'i-star', label: 'Секреты', items: [
+        { type: 'secret',     ico: 'i-star', label: 'Секрет', defaults: {} },
+        { type: 'blindZone',  ico: 'i-x', label: 'Слеп.зона', defaults: { toBeat: 8, opacity: 0.85 } },
+        { type: 'trigger',    ico: 'i-bolt', label: 'Триггер', defaults: { action: 'toggle', target: 0 } },
+        { type: 'boss',       ico: 'i-chip', label: 'Босс',   defaults: { bars: 8, hp: 12 } },
+        { type: 'weather',    ico: 'i-wave', label: 'Погода', defaults: { kind: 'rain' } },
     ]},
-    modes: { icon: '🚀', label: 'Режимы', items: [
-        { type: 'portal', icon: '🚀', label: 'Корабль', defaults: { mode: 'ship' } },
-        { type: 'portal', icon: '⬛', label: 'Куб',     defaults: { mode: 'cube' } },
-        { type: 'portal', icon: '⚽', label: 'Шар',     defaults: { mode: 'ball' } },
-        { type: 'portal', icon: '🛸', label: 'НЛО',     defaults: { mode: 'ufo' } },
-        { type: 'portal', icon: '〰️', label: 'Волна',   defaults: { mode: 'wave' } },
-        { type: 'portal', icon: '🤖', label: 'Робот',   defaults: { mode: 'robot' } },
-        { type: 'portal', icon: '🕷️', label: 'Паук',    defaults: { mode: 'spider' } },
-        { type: 'portal', icon: '🎢', label: 'Свинг',   defaults: { mode: 'swing' } },
-        { type: 'portal', icon: '🔬', label: 'Mini',  defaults: { mode: 'mini' } },
-        { type: 'portal', icon: '🔳', label: 'Full',  defaults: { mode: 'full' } },
-        { type: 'portal', icon: '👯', label: 'Dual',  defaults: { mode: 'dual' } },
+    modes: { ico: 'i-bolt', label: 'Режимы', items: [
+        { type: 'portal', ico: 'i-bolt', label: 'Корабль', defaults: { mode: 'ship' } },
+        { type: 'portal', ico: 'i-grid', label: 'Куб',     defaults: { mode: 'cube' } },
+        { type: 'portal', ico: 'i-target', label: 'Шар',     defaults: { mode: 'ball' } },
+        { type: 'portal', ico: 'i-sound', label: 'НЛО',     defaults: { mode: 'ufo' } },
+        { type: 'portal', ico: 'i-wave', label: 'Волна',   defaults: { mode: 'wave' } },
+        { type: 'portal', ico: 'i-chip', label: 'Робот',   defaults: { mode: 'robot' } },
+        { type: 'portal', ico: 'i-grid', label: 'Паук',    defaults: { mode: 'spider' } },
+        { type: 'portal', ico: 'i-pulse', label: 'Свинг',   defaults: { mode: 'swing' } },
+        { type: 'portal', ico: 'i-chip', label: 'Mini',  defaults: { mode: 'mini' } },
+        { type: 'portal', ico: 'i-grid', label: 'Full',  defaults: { mode: 'full' } },
+        { type: 'portal', ico: 'i-copy', label: 'Dual',  defaults: { mode: 'dual' } },
     ]},
-    speed: { icon: '⚡', label: 'Скорость', items: [
-        { type: 'portal', icon: '🐢', label: 'Медл.',  defaults: { speed: 'slow' } },
-        { type: 'portal', icon: '⚪', label: 'Норма',  defaults: { speed: 'normal' } },
-        { type: 'portal', icon: '⚡', label: 'Быстр.', defaults: { speed: 'fast' } },
-        { type: 'portal', icon: '⚡', label: 'Оч.быстр.', defaults: { speed: 'veryfast' } },
-        { type: 'portal', icon: '🔥', label: 'Экстрим', defaults: { speed: 'extreme' } },
+    speed: { ico: 'i-bolt', label: 'Скорость', items: [
+        { type: 'portal', ico: 'i-pulse', label: 'Медл.',  defaults: { speed: 'slow' } },
+        { type: 'portal', ico: 'i-target', label: 'Норма',  defaults: { speed: 'normal' } },
+        { type: 'portal', ico: 'i-bolt', label: 'Быстр.', defaults: { speed: 'fast' } },
+        { type: 'portal', ico: 'i-bolt', label: 'Оч.быстр.', defaults: { speed: 'veryfast' } },
+        { type: 'portal', ico: 'i-bolt', label: 'Экстрим', defaults: { speed: 'extreme' } },
     ]},
-    boosters: { icon: '⭕', label: 'Бустеры', items: [
-        { type: 'orb', icon: '🟡', label: 'Орб ж',   defaults: { color: 'yellow' } },
-        { type: 'orb', icon: '🔵', label: 'Орб с',   defaults: { color: 'blue' } },
-        { type: 'orb', icon: '🔴', label: 'Орб к',   defaults: { color: 'red' } },
-        { type: 'orb', icon: '💠', label: 'Дэш',    defaults: { color: 'dash' } },
-        { type: 'orb', icon: '⚫', label: 'Чёрный', defaults: { color: 'black' } },
-        { type: 'orb', icon: '🕷️', label: 'Паук',   defaults: { color: 'spider' } },
-        { type: 'pad', icon: '🟨', label: 'Пэд ж',   defaults: { color: 'yellow' } },
-        { type: 'pad', icon: '🟦', label: 'Пэд с',   defaults: { color: 'blue' } },
-        { type: 'pad', icon: '💠', label: 'Пэд дэш', defaults: { color: 'dash' } },
-        { type: 'pad', icon: '🕷️', label: 'Пэд паук',defaults: { color: 'spider' } },
+    boosters: { ico: 'i-target', label: 'Бустеры', items: [
+        { type: 'orb', ico: 'i-coin', label: 'Орб ж',   defaults: { color: 'yellow' } },
+        { type: 'orb', ico: 'i-coin', label: 'Орб с',   defaults: { color: 'blue' } },
+        { type: 'orb', ico: 'i-coin', label: 'Орб к',   defaults: { color: 'red' } },
+        { type: 'orb', ico: 'i-star', label: 'Дэш',    defaults: { color: 'dash' } },
+        { type: 'orb', ico: 'i-x', label: 'Чёрный', defaults: { color: 'black' } },
+        { type: 'orb', ico: 'i-grid', label: 'Паук',   defaults: { color: 'spider' } },
+        { type: 'pad', ico: 'i-coin', label: 'Пэд ж',   defaults: { color: 'yellow' } },
+        { type: 'pad', ico: 'i-grid', label: 'Пэд с',   defaults: { color: 'blue' } },
+        { type: 'pad', ico: 'i-star', label: 'Пэд дэш', defaults: { color: 'dash' } },
+        { type: 'pad', ico: 'i-grid', label: 'Пэд паук',defaults: { color: 'spider' } },
     ]},
-    deco: { icon: '✨', label: 'Декор', items: [
-        { type: 'coin',      icon: '🎯', label: 'Артефакт', defaults: { id: 1 } },
-        { type: 'relic',     icon: '💠', label: 'Реликвия', defaults: { id: null } },
-        { type: 'gravity',   icon: '🌑', label: 'Гравитация', defaults: { dir: -1, toBeat: 4 } },
+    deco: { ico: 'i-star', label: 'Декор', items: [
+        { type: 'coin',      ico: 'i-target', label: 'Артефакт', defaults: { id: 1 } },
+        { type: 'relic',     ico: 'i-star', label: 'Реликвия', defaults: { id: null } },
+        { type: 'gravity',   ico: 'i-x', label: 'Гравитация', defaults: { dir: -1, toBeat: 4 } },
     ]},
-    erase: { icon: '🗑️', label: 'Стереть', items: [
-        { type: 'erase', icon: '🗑️', label: 'Стереть', defaults: {} },
+    erase: { ico: 'i-trash', label: 'Стереть', items: [
+        { type: 'erase', ico: 'i-trash', label: 'Стереть', defaults: {} },
     ]},
 };
 const editor2State = {
@@ -3486,7 +3724,7 @@ function renderEditor2Palette() {
     for (const [key, cat] of Object.entries(OBJECT_CATALOG)) {
         const b = document.createElement('button');
         b.title = cat.label;
-        b.innerHTML = `${cat.icon}<span class="tab-label">${cat.label}</span>`;
+        b.innerHTML = `${iconMarkup(cat.ico)}<span class="tab-label">${cat.label}</span>`;
         b.className = (editor2State.tab === key) ? 'active' : '';
         b.addEventListener('click', () => {
             editor2State.tab = key;
@@ -3501,7 +3739,7 @@ function renderEditor2Palette() {
     for (const item of cat.items) {
         const el = document.createElement('div');
         el.className = 'palette-item' + (editor2State.selected === item ? ' active' : '');
-        el.innerHTML = `<span class="pi-icon">${item.icon}</span><span class="pi-label">${item.label}</span>`;
+        el.innerHTML = `<span class="pi-icon">${iconMarkup(item.ico)}</span><span class="pi-label">${item.label}</span>`;
         el.addEventListener('click', () => {
             editor2State.selected = (editor2State.selected === item) ? null : item;
             renderEditor2Palette();
@@ -3514,11 +3752,11 @@ function renderEditor2Palette() {
 function updateEditor2Status() {
     const st = document.getElementById('editor2-status');
     if (!st) return;
-    const mode = editor2State.selected ? `${editor2State.selected.icon} ${editor2State.selected.label}` : '✋ Панорама';
+    const mode = editor2State.selected ? editor2State.selected.label : 'Панорама';
     const sel = editor2State.selectedIdx >= 0 ? ` · выбран#${editor2State.selectedIdx}` : '';
     const ur = ` · ↶${e2UndoStack.length}/↷${e2RedoStack.length}`;
     const beat = Math.round(editor2State.camX / CONFIG.pixelsPerBeat * 4) / 4;
-    const grid = ` · сетка ${editor2State.gridSnap}${editor2State.snapEnabled ? '🔒' : '🔓'}`; // I3
+    const grid = ` · сетка ${editor2State.gridSnap}${editor2State.snapEnabled ? ' · вкл' : ' · выкл'}`; // I3
     st.textContent = `${mode} · b=${beat.toFixed(2)} · ${Math.round(editor2State.zoom * 100)}% · об:${currentLevelData.objects.length}${sel}${ur}${grid} · longpress=меню · autosave 5s`;
 }
 
@@ -3529,7 +3767,7 @@ function openEditor2() {
     editor2State.open = true;
     root.classList.add('active');
     document.getElementById('settings').classList.remove('open');
-    if (settingsBtn) settingsBtn.textContent = '⚙ Настройки';
+    if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
     if (isRunning) { music.stop(); isRunning = false; }
     const startBtnEl = document.getElementById('start-btn');
     if (startBtnEl) startBtnEl.style.display = 'none';
@@ -3964,7 +4202,7 @@ function e2Paste() {
     editor2State.selectedIdx = idx;
     rebuildLevel(currentLevelData);
     e2Draw();
-    if (typeof showStatus === 'function') showStatus('📋 Вставлено');
+    if (typeof showStatus === 'function') showStatus('Вставлено');
     return true;
 }
 function e2DeleteSelected() {
@@ -3990,7 +4228,7 @@ function e2PropsSelected() {
     const artBtn = document.getElementById('e2-ctx-art');
     if (artBtn) {
         artBtn.style.display = o.type === 'coin' ? '' : 'none';
-        artBtn.textContent = `🎯 Артефакт: ${objectArtifact(o).name}`;
+        setButtonContent(artBtn, 'i-target', `Артефакт: ${objectArtifact(o).name}`);
     }
     const gEl = document.getElementById('e2-ctx-group'), lEl = document.getElementById('e2-ctx-layer');
     if (gEl) gEl.value = o.groupId || 0; // I2
@@ -4024,7 +4262,7 @@ function e2CycleArtifact() {
     e2PushUndo({ action: 'change', obj: JSON.parse(JSON.stringify(o)), prevObj: prev, index: idx });
     rebuildLevel(currentLevelData);
     const artBtn = document.getElementById('e2-ctx-art');
-    if (artBtn) artBtn.textContent = `🎯 Артефакт: ${objectArtifact(o).name}`;
+    if (artBtn) setButtonContent(artBtn, 'i-target', `Артефакт: ${objectArtifact(o).name}`);
 }
 
 // --- Редактирование локаций: границы (fromBeat) и цвета ---
@@ -4141,7 +4379,7 @@ function renderVoiceNotes() {
 function startVoiceRecord() {
     if (!navigator.mediaDevices || !window.MediaRecorder) {
         const st = document.getElementById('editor2-status');
-        if (st) st.textContent = '🎙 запись недоступна в этом браузере — доступен текстовый коммент';
+        if (st) st.textContent = 'Запись недоступна в этом браузере — доступен текстовый коммент';
         return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
@@ -4171,7 +4409,7 @@ function startVoiceRecord() {
         requestAnimationFrame(guard);
     }).catch(() => {
         const st = document.getElementById('editor2-status');
-        if (st) st.textContent = '🎙 доступ к микрофону не выдан';
+        if (st) st.textContent = 'Доступ к микрофону не выдан';
     });
 }
 function stopVoiceRecord() {
@@ -4190,7 +4428,7 @@ function cancelVoiceRecord() {
     const btn = document.getElementById('e2-voice-rec');
     if (btn) btn.textContent = '● Записать на бите';
     const st = document.getElementById('editor2-status');
-    if (st) st.textContent = '🎙 запись отменена';
+    if (st) st.textContent = 'Запись отменена';
 }
 function playVoiceNote(n) {
     if (!n.url) return;
@@ -4341,7 +4579,7 @@ function maybeAutosave() {
         const r = analyzeDifficulty();
         const bad = r.filter(s => s.verdict !== 'ok').length;
         const st = document.getElementById('editor2-status');
-        if (st) st.textContent = `🩺 Авто-тюнинг: ${bad} проблемных секций из ${r.length} · ${r.filter(s => s.verdict === 'impossible').length} невозможных`;
+        if (st) st.textContent = `Авто-тюнинг: ${bad} проблемных секций из ${r.length} · ${r.filter(s => s.verdict === 'impossible').length} невозможных`;
         if (r.length && bad) {
             const first = r.find(s => s.suggestedBeat != null);
             if (first) editor2State.camX = Math.max(0, first.suggestedBeat * CONFIG.pixelsPerBeat - 100);
@@ -4370,7 +4608,7 @@ function maybeAutosave() {
         if (play) playVoiceNote(voiceNotes[+play.dataset.vplay]);
         if (del) { const n = voiceNotes[+del.dataset.vdel]; if (n.url) URL.revokeObjectURL(n.url); voiceNotes.splice(+del.dataset.vdel, 1); renderVoiceNotes(); }
     });
-    bind('e2-save', () => { saveLevel(); const st = document.getElementById('editor2-status'); if (st) st.textContent = '💾 Уровень сохранён'; });
+    bind('e2-save', () => { saveLevel(); const st = document.getElementById('editor2-status'); if (st) st.textContent = 'Уровень сохранён'; });
     bind('e2-test', startEditor2Test);
     bind('e2-exit', closeEditor2);
     // Шаг 8: меню по long-press
@@ -4747,7 +4985,7 @@ function saveLevel(data = currentLevelData) {
     currentLevelData = data;
     // BUG-008 fix: приватный режим / переполнение квоты не должны ронять игру
     try { localStorage.setItem('gd_level', JSON.stringify(data)); }
-    catch (e) { console.warn('[Level] save failed:', e); if (typeof showStatus === 'function') showStatus('⚠ Не удалось сохранить уровень'); }
+    catch (e) { console.warn('[Level] save failed:', e); if (typeof showStatus === 'function') showStatus('Не удалось сохранить уровень'); }
     rebuildLevel(data);
     return data;
 }
@@ -4832,7 +5070,7 @@ async function loadDailyLevel() {
     if (banner) {
         banner.onclick = () => {
             __levelAPI.loadLevel({ objects: chosen.objects });
-            showStatus('📅 Загружен уровень дня: ' + (chosen.name || '#'));
+            showStatus('Загружен уровень дня: ' + (chosen.name || '#'));
         };
     }
     return chosen;
@@ -4915,9 +5153,9 @@ if (document.getElementById('replay-btn')) {
 if (document.getElementById('replay-watch')) {
     document.getElementById('replay-watch').addEventListener('click', () => {
         const data = decodeReplay((replayInput && replayInput.value || '').trim());
-        if (!data) { showStatus('❌ Реплей повреждён или не GR1'); return; }
+        if (!data) { showStatus('Реплей повреждён или не GR1'); return; }
         if (data.levelHash !== levelHash()) {
-            showStatus('⚠ Не тот уровень — replay.from ' + data.levelHash + ', current ' + levelHash());
+            showStatus('Не тот уровень — replay.from ' + data.levelHash + ', current ' + levelHash());
             return;
         }
         theaterData = data; theaterPlaying = true; theaterStartAt = music.ctx.currentTime; theaterBaseBeat = 0;
@@ -5008,7 +5246,7 @@ function generateIntoEditor() {
     editor2State.selectedIdx = -1;
     updateEditor2Status();
     const st = document.getElementById('editor2-status');
-    if (st) st.textContent = `⚙ Сгенерировано: ${data.objects.length} объектов`;
+    if (st) st.textContent = `Сгенерировано: ${data.objects.length} объектов`;
 }
 
 window.__levelAPI = {
