@@ -176,6 +176,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     BPM: <span id="bpm">128</span><br>
     Бит: <span id="beat">0</span><br>
     Режим: <span id="mode">cube</span><br>
+    Сложность: <span id="difficulty">—</span><br>
     Практика: <span id="practice-state">выкл</span> · ЧП: <span id="cp-count">0</span> · Смертей: <span id="practice-deaths">0</span>
 </div>
 <div id="top-controls">
@@ -231,7 +232,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
         <label for="portal-mode">Портал:</label>
         <select id="portal-mode"><option value="cube">куб</option><option value="ship">корабль</option><option value="ball">шар</option></select>
         <label for="orb-color">Орб:</label>
-        <select id="orb-color"><option value="yellow">жёлтый (буст)</option><option value="blue">синий (гравитация)</option><option value="red">красный (сильный буст)</option></select>
+        <select id="orb-color"><option value="yellow">жёлтый (буст)</option><option value="blue">синий (гравитация)</option><option value="red">красный (сильный буст)</option><option value="dash">дэш</option><option value="black">чёрный</option><option value="spider">паук</option></select>
     </div>
     <div class="hint">Клик — поставить объект в бит. Ctrl+клик — мультивыбор. D — дублировать, Del — удалить, Ctrl+Z — отменить. Перетаскивание мышью работает инструментом «Перем».</div>
     <div class="object-list" id="object-list"></div>
@@ -246,6 +247,13 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     <div class="row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></div>
     <div class="row"><label for="offset">Сдвиг, мс</label><input id="offset" type="number" step="10" min="-500" max="500" value="0"></div>
     <div class="row"><label for="bpm-input">BPM</label><input id="bpm-input" type="number" min="80" max="200" step="1" value="128"><button id="bpm-detect" title="Определить BPM загруженного mp3">🔍</button></div>
+    <div class="row"><label for="difficulty-sel">Сложность</label><select id="difficulty-sel">
+        <option value="easy">Easy ★</option><option value="normal">Normal ★★</option>
+        <option value="hard">Hard ★★★</option><option value="harder">Harder ★★★★</option>
+        <option value="insane">Insane ★★★★★</option><option value="easy_demon">Easy Demon ★★★★★★★★★★</option>
+        <option value="medium_demon">Medium Demon ★★★★★★★★★★</option><option value="hard_demon">Hard Demon ★★★★★★★★★★</option>
+        <option value="insane_demon">Insane Demon ★★★★★★★★★★</option><option value="extreme_demon">Extreme Demon ★★★★★★★★★★</option>
+    </select></div>
     <div class="row" id="practice-row"><label for="practice-toggle">🟣 Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
     <div class="row"><label for="skin-sel">🎨 Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
     <div class="row"><button id="editor-btn">Редактор</button></div>
@@ -313,6 +321,11 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 <div id="e2-test-banner">▶ ТЕСТ УРОВНЯ — нажми R или умри, чтобы вернуться</div>
 <div id="buff-bar"></div>
 <div id="cp-flash">✔ ЧЕКПОИНТ</div>
+<!-- K2: обучение — подсказка после 2 смертей в начале уровня -->
+<div id="tutorial-hint" style="position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:15;
+  padding:12px 26px;background:rgba(6,10,20,.85);border:1px solid #60a5fa;border-radius:12px;
+  color:#e6eef7;font-size:16px;font-weight:700;letter-spacing:1px;pointer-events:none;
+  opacity:0;transition:opacity .25s;white-space:nowrap">👆 Тап / Space — прыжок</div>
 <button id="start-btn">Начать</button>
 <button id="resume-btn">Продолжить</button>
 
@@ -829,6 +842,19 @@ const pauseOverlay = document.getElementById('pause-overlay');
 const pauseResumeBtn = document.getElementById('pause-resume');
 const pauseRestartBtn = document.getElementById('pause-restart');
 const attemptsEl = document.getElementById('attempts');
+const tutorialHintEl = document.getElementById('tutorial-hint');
+let tutorialDeaths = 0, tutorialShown = false; // K2
+function showTutorial(msg) {
+    if (!tutorialHintEl) return;
+    tutorialHintEl.textContent = msg;
+    tutorialHintEl.style.opacity = '1';
+    tutorialShown = true;
+}
+function hideTutorial() {
+    if (!tutorialHintEl) return;
+    tutorialHintEl.style.opacity = '0';
+    tutorialShown = false;
+}
 const progressEl = document.getElementById('progress');
 const beatEl = document.getElementById('beat');
 const bpmEl = document.getElementById('bpm');
@@ -836,6 +862,7 @@ const coinsEl = document.getElementById('coins');
 const relicComboEl = document.getElementById('relic-combo');
 const secretsEl = document.getElementById('secrets');
 const modeEl = document.getElementById('mode');
+const difficultyEl = document.getElementById('difficulty'); // J1
 const beatIndicator = document.getElementById('beat-indicator');
 const practiceToggle = document.getElementById('practice-toggle');
 const practiceRow = document.getElementById('practice-row');
@@ -891,6 +918,7 @@ const CONFIG = {
     BPM: 128, pixelsPerBeat: 200,
     gravity: 2400, jumpImpulse: 780,
     groundHeight: 100, playerSize: 44,
+    miniScale: 0.6, // G7: mini-size портал — множитель хитбокса
     shipThrustUp: 2600, shipThrustDown: 1800, shipMaxV: 650,
     ballImpulse: 400,
     // P0: новые режимы (по физике OpenGD / RobTop)
@@ -919,6 +947,22 @@ const RELICS = [
     { key: 'cell',  name: 'ЯЧЕЙКА',    icon: '🔋', color: '#4ade80' },
     { key: 'sign',  name: 'СИГНАТУРА', icon: '✍️', color: '#fbbf24' },
 ];
+// J1: шкала сложности Geometry Dash (звёзды 1–10)
+const DIFFICULTY_SCALE = [
+    { key:'easy',      name:'Easy',          stars:1 },
+    { key:'normal',    name:'Normal',        stars:2 },
+    { key:'hard',      name:'Hard',          stars:3 },
+    { key:'harder',    name:'Harder',        stars:4 },
+    { key:'insane',    name:'Insane',        stars:5 },
+    { key:'easy_demon',name:'Easy Demon',    stars:10 },
+    { key:'medium_demon',name:'Medium Demon',stars:10 },
+    { key:'hard_demon',name:'Hard Demon',    stars:10 },
+    { key:'insane_demon',name:'Insane Demon',stars:10 },
+    { key:'extreme_demon',name:'Extreme Demon',stars:10 },
+];
+function difficultyInfo(key) {
+    return DIFFICULTY_SCALE.find(d => d.key === key) || DIFFICULTY_SCALE[0];
+}
 const RELIC_SCALE = [523.25, 659.25, 783.99, 987.77, 1174.66]; // C5 E5 G5 B5 D6
 // D2: артефакты-скины из SKIN RUSH (вместо монет). id = 1..8.
 const ARTIFACTS = [
@@ -1296,6 +1340,16 @@ bpmInput.addEventListener('change', () => {
     music.setBPM(v);
     bpmEl.textContent = v;
 });
+// J1: выбор сложности уровня в редакторе
+const difficultySel = document.getElementById('difficulty-sel');
+if (difficultySel) difficultySel.addEventListener('change', () => {
+    currentLevelData.difficulty = difficultySel.value;
+    if (difficultyEl) {
+        const d = difficultyInfo(difficultySel.value);
+        difficultyEl.textContent = d.name + ' ' + '★'.repeat(d.stars);
+    }
+    if (typeof saveLevel === 'function') saveLevel(currentLevelData);
+});
 // F2: авто-BPM по загруженному mp3
 const bpmDetectBtn = document.getElementById('bpm-detect');
 if (bpmDetectBtn) {
@@ -1503,6 +1557,16 @@ function normalizeObject(raw) {
             o.w = o.h = unit * 0.6;
             break;
         case 'relic': o.id = (raw.id === undefined ? null : raw.id); o.w = o.h = unit * 0.6; break;
+        case 'trigger': // I1 (не препятствие — checkTriggers обрабатывает его отдельно)
+            o.implemented = false;
+            o.action = raw.action || 'toggle';
+            o.target = raw.target != null ? raw.target : 0;
+            o.value = raw.value;
+            o.dx = Number(raw.dx) || 0;
+            o.dy = Number(raw.dy) || 0;
+            o.w = o.h = unit * 0.4;
+            o._fired = false;
+            break;
         case 'gravity':
             o.toBeat = Number(raw.toBeat) || (raw.beat + 4);
             o.dir = raw.dir === -1 ? -1 : 1;
@@ -1519,6 +1583,7 @@ function normalizeObject(raw) {
     if (Number.isFinite(raw.z)) o.z = raw.z;
     if (Number.isFinite(raw.rotation)) o.rotation = raw.rotation;
     if (raw.color && raw.type !== 'orb') o.color = raw.color;
+    if (raw.id !== undefined) o.id = raw.id; // I1: target-объекты по id
     return o;
 }
 function buildLevel(data) {
@@ -1593,7 +1658,7 @@ let player = {
     x: 0, y: 0, vy: 0,
     w: CONFIG.playerSize, h: CONFIG.playerSize,
     mode: 'cube', gravityDir: 1, gravityTarget: 1, holding: false,
-    grounded: true, alive: true,
+    grounded: true, alive: true, dual: false, // K1
     // Audit fix C: объявлены сразу, а не только в resetPlayer
     invulnUntil: 0, slowUntil: 0, slowCharged: false,
     activeBuffs: newBuffs(),
@@ -1681,14 +1746,22 @@ function updateModeIndicator(mode) {
         swing:  { icon: '🎢', name: 'СВИНГ',    color: '#ff0' },
     };
     const d = data[mode] || data.cube;
-    modeIndicatorEl.textContent = d.icon + ' ' + d.name;
+    modeIndicatorEl.textContent = d.icon + ' ' + d.name + (player.mini ? ' · MINI' : ''); // G7
     modeIndicatorEl.style.color = d.color;
     modeIndicatorEl.style.borderColor = d.color;
     modeIndicatorEl.style.textShadow = `0 0 10px ${d.color}`;
     modeIndicatorEl.style.boxShadow = `0 0 20px ${d.color}60`;
     modeEl.textContent = mode;
 }
+// G7: mini/full — изменение размера хитбокса (не режим).
+function applyPlayerSize(mini) {
+    player.mini = !!mini;
+    const s = CONFIG.playerSize * (mini ? CONFIG.miniScale : 1);
+    player.w = s; player.h = s;
+    if (typeof updateModeIndicator === 'function') updateModeIndicator(player.mode);
+}
 function setMode(newMode) {
+    if (newMode === 'mini' || newMode === 'full') { applyPlayerSize(newMode === 'mini'); return; }
     if (player.mode === newMode) return;
     player.mode = newMode;
     player.vy = 0;
@@ -1718,7 +1791,7 @@ function flipGravity() {
 }
 function resetPlayer(fromBeat = 0, snapshot = null) {
     // Чек-лист: при retry все pad._used сброшены
-    for (const obj of level) if (obj.type === 'pad') obj._used = false;
+    for (const obj of level) { if (obj.type === 'pad') obj._used = false; if (obj.type === 'trigger') obj._fired = false; } // I1
     // Audit fix D: CHIP-разрушенные блоки восстанавливаются при рестарте
     for (const obj of level) if (obj.type === 'block') obj.implemented = true;
     player.x = (fromBeat || 0) * CONFIG.pixelsPerBeat;
@@ -1737,7 +1810,8 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     player.holdStart = 0;
     player.waveElapsed = 0;
     player.spiderLock = 0;
-    player.mini = false;
+    applyPlayerSize(false);
+    player.dual = false; // K1
     player.alive = true;
     player.trail.length = 0;
     player.rotation = 0;
@@ -1866,6 +1940,20 @@ function tryActivateOrb() {
             player.grounded = false;
         } else if (obj.color === 'blue') {
             flipGravity();
+        } else if (obj.color === 'dash') {
+            // H2: dash-орб — импульс вперёд по скорости (без изменения X-детерминизма)
+            player.vy = CONFIG.jumpImpulse * 0.5;
+            player.grounded = false;
+            speedState.mul = Math.min(1.849, speedState.mul * 1.15);
+        } else if (obj.color === 'black') {
+            // H2: чёрный орб — инверсия гравитации + слабый буст
+            flipGravity();
+            player.vy = CONFIG.jumpImpulse * 0.6 * player.gravityDir;
+        } else if (obj.color === 'spider') {
+            // H2: spider-орб — мгновенный переход на противоположную поверхность
+            const gyS = window.innerHeight - CONFIG.groundHeight;
+            player.y = player.gravityDir > 0 ? gyS - player.h : 0;
+            flipGravity();
         }
         player.rotation += Math.PI / 2;
         music.sfx('jump');
@@ -1886,6 +1974,7 @@ function onAction(type) {
             player.vy = CONFIG.jumpImpulse;
             player.grounded = false;
             player.rotation += Math.PI / 2;
+            if (tutorialShown) hideTutorial(); // K2: игрок сделал прыжок — подсказка не нужна
             music.sfx('jump');
             // F4: попадание в бит + F1: реактивный hi-hat
             scoreRhythm();
@@ -2114,9 +2203,20 @@ function checkPads(dt) {
             player.grounded = false;
         } else if (obj.color === 'blue') {
             flipGravity();
+        } else if (obj.color === 'dash') {
+            player.vy = CONFIG.jumpImpulse * 2;
+            player.grounded = false;
+            speedState.mul = Math.min(1.849, speedState.mul * 1.15);
+        } else if (obj.color === 'black') {
+            flipGravity();
+            player.vy = CONFIG.jumpImpulse * 0.8 * player.gravityDir;
+        } else if (obj.color === 'spider') {
+            player.y = player.gravityDir > 0 ? gy - player.h : 0;
+            flipGravity();
         }
         music.sfx('jump');
-        explode(obj.x - cameraX + obj.w / 2, gy - obj.y - obj.h / 2, obj.color === 'blue' ? '#60a5fa' : '#facc15', 10);
+        const pc = { yellow:'#facc15', blue:'#60a5fa', dash:'#22d3ee', black:'#1f2937', spider:'#f55' };
+        explode(obj.x - cameraX + obj.w / 2, gy - obj.y - obj.h / 2, pc[obj.color] || '#facc15', 10);
     }
 }
 
@@ -2379,6 +2479,11 @@ function die(reason = 'spike') {
     } else {
         deathsInPractice++;
     }
+    // K2: обучение — после 2 ранних смертей подсказываем прыжок
+    if (!practiceMode && player.x < 16 * CONFIG.pixelsPerBeat) {
+        tutorialDeaths++;
+        if (tutorialDeaths >= 2 && !tutorialShown) showTutorial('👆 Тап / Space — прыжок');
+    }
 }
 
 // G1: отложенный респавн (вызывается из gameLoop по времени AudioContext)
@@ -2411,15 +2516,58 @@ function checkPortals(elapsed, dt) {
                     screenShake = Math.max(screenShake, 6);
                     music.sfx('mode');
                 }
+            } else if (obj.mode === 'dual') { // K1: вторая иконка с инверсной гравитацией
+                player.dual = true;
+                if (typeof showStatus === 'function') showStatus('👯 Dual mode');
             } else if (obj.mode) {
                 setMode(obj.mode);
             }
             triggered = true;
         }
     }
+    checkTriggers(prevX); // I1
     portalThisFrame = triggered;
 }
 let portalThisFrame = false;
+
+// I1: базовая trigger-система. Триггер срабатывает по пересечению X один раз,
+// действует на объект с beat === target (или id === target).
+function checkTriggers(prevX) {
+    for (const obj of level) {
+        if (obj.type !== 'trigger' || obj._fired) continue;
+        if (obj.x > prevX && obj.x <= player.x) {
+            obj._fired = true;
+            applyTrigger(obj);
+        }
+    }
+}
+function findTriggerTargets(obj) {
+    if (obj.target == null) return [];
+    return level.filter(o => o !== obj && (o.beat === obj.target || o.id === obj.target));
+}
+function applyTrigger(obj) {
+    const targets = findTriggerTargets(obj);
+    const val = obj.value;
+    for (const t of targets) {
+        switch (obj.action) {
+            case 'move':
+                t.x += Number(obj.dx) * CONFIG.pixelsPerBeat || 0;
+                t.y += Number(obj.dy) || 0;
+                break;
+            case 'rotate':
+                t.rotation = (t.rotation || 0) + (Number(val) || 45);
+                break;
+            case 'color':
+                t.color = val || t.color;
+                break;
+            case 'toggle':
+                t.visible = t.visible === false ? true : false;
+                break;
+        }
+    }
+    if (typeof updateLevelGeometry === 'function') updateLevelGeometry();
+    if (typeof showStatus === 'function') showStatus('⚡ Триггер: ' + (obj.action || '?') + ' (' + targets.length + ')');
+}
 
 // #10: гравитационные зоны — плавный переход gravityDir к gravityTarget.
 // Приоритет: портал в этом кадре запрещает зоне переопределить target.
@@ -2748,7 +2896,7 @@ function render() {
             }
             ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
         } else if (obj.type === 'orb') {
-            const colorMap = { yellow: '#facc15', blue: '#60a5fa', red: '#ef4444' };
+            const colorMap = { yellow:'#facc15', blue:'#60a5fa', red:'#ef4444', dash:'#22d3ee', black:'#334155', spider:'#f472b6' }; // H2
             const color = colorMap[obj.color] || colorMap.yellow;
             ctx.fillStyle = color + '60'; ctx.strokeStyle = color; ctx.lineWidth = 2;
             neonLine(ctx, color, fx.beatPulse, 2);
@@ -2756,7 +2904,8 @@ function render() {
             ctx.beginPath(); ctx.arc(sx + obj.w/2, sy + obj.h/2, obj.w/4, 0, Math.PI*2); ctx.stroke();
             ctx.shadowBlur = 0;
         } else if (obj.type === 'pad') {
-            const color = obj.color === 'blue' ? '#60a5fa' : '#facc15';
+            const pc = { yellow:'#facc15', blue:'#60a5fa', dash:'#22d3ee', black:'#334155', spider:'#f472b6' }; // H2
+            const color = pc[obj.color] || '#facc15';
             ctx.fillStyle = color;
             neonLine(ctx, color, fx.beatPulse, 2);
             ctx.fillRect(sx, sy + obj.h * 0.5, obj.w, obj.h);
@@ -3159,6 +3308,25 @@ function drawPlayer(groundY, camX) {
         drawShipPath(ctx, size);
     }
     ctx.restore();
+
+    // K1: Dual mode — вторая иконка, зеркально отражённая по Y (инверсная гравитация)
+    if (player.dual) {
+        const ceiling = getCeilingHeight(); // K1: тот же потолок, что и в физике
+        const dualY = ceiling - player.y - player.h;
+        const dsy = groundY - dualY - player.h;
+        ctx.save();
+        ctx.translate(sx + size / 2, dsy + size / 2);
+        ctx.rotate(-(player.visualRotation || 0));
+        ctx.shadowBlur = 20; ctx.shadowColor = '#f472b6';
+        ctx.fillStyle = '#f472b6';
+        ctx.globalAlpha = 0.85;
+        if (player.mode === 'cube' || player.mode === 'ball') {
+            ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillRect(-size / 2, -size / 2, size, size);
+        }
+        ctx.restore();
+    }
 }
 function drawShipPath(ctx, s) {
     ctx.beginPath();
@@ -3192,6 +3360,7 @@ const OBJECT_CATALOG = {
     secret: { icon: '🔮', label: 'Секреты', items: [
         { type: 'secret',     icon: '🔮', label: 'Секрет', defaults: {} },
         { type: 'blindZone',  icon: '🌑', label: 'Слеп.зона', defaults: { toBeat: 8, opacity: 0.85 } },
+        { type: 'trigger',    icon: '⚡', label: 'Триггер', defaults: { action: 'toggle', target: 0 } },
         { type: 'boss',       icon: '👾', label: 'Босс',   defaults: { bars: 8, hp: 12 } },
         { type: 'weather',    icon: '🌦️', label: 'Погода', defaults: { kind: 'rain' } },
     ]},
@@ -3204,6 +3373,9 @@ const OBJECT_CATALOG = {
         { type: 'portal', icon: '🤖', label: 'Робот',   defaults: { mode: 'robot' } },
         { type: 'portal', icon: '🕷️', label: 'Паук',    defaults: { mode: 'spider' } },
         { type: 'portal', icon: '🎢', label: 'Свинг',   defaults: { mode: 'swing' } },
+        { type: 'portal', icon: '🔬', label: 'Mini',  defaults: { mode: 'mini' } },
+        { type: 'portal', icon: '🔳', label: 'Full',  defaults: { mode: 'full' } },
+        { type: 'portal', icon: '👯', label: 'Dual',  defaults: { mode: 'dual' } },
     ]},
     speed: { icon: '⚡', label: 'Скорость', items: [
         { type: 'portal', icon: '🐢', label: 'Медл.',  defaults: { speed: 'slow' } },
@@ -3216,8 +3388,13 @@ const OBJECT_CATALOG = {
         { type: 'orb', icon: '🟡', label: 'Орб ж',   defaults: { color: 'yellow' } },
         { type: 'orb', icon: '🔵', label: 'Орб с',   defaults: { color: 'blue' } },
         { type: 'orb', icon: '🔴', label: 'Орб к',   defaults: { color: 'red' } },
+        { type: 'orb', icon: '💠', label: 'Дэш',    defaults: { color: 'dash' } },
+        { type: 'orb', icon: '⚫', label: 'Чёрный', defaults: { color: 'black' } },
+        { type: 'orb', icon: '🕷️', label: 'Паук',   defaults: { color: 'spider' } },
         { type: 'pad', icon: '🟨', label: 'Пэд ж',   defaults: { color: 'yellow' } },
         { type: 'pad', icon: '🟦', label: 'Пэд с',   defaults: { color: 'blue' } },
+        { type: 'pad', icon: '💠', label: 'Пэд дэш', defaults: { color: 'dash' } },
+        { type: 'pad', icon: '🕷️', label: 'Пэд паук',defaults: { color: 'spider' } },
     ]},
     deco: { icon: '✨', label: 'Декор', items: [
         { type: 'coin',      icon: '🎯', label: 'Артефакт', defaults: { id: 1 } },
@@ -4394,6 +4571,7 @@ document.getElementById('test-level').addEventListener('click', () => {
     if (isRunning) { isRunning = false; music.stop(); }
     resetPlayer();
     attempts = 0; attemptsEl.textContent = '0';
+    tutorialDeaths = 0; hideTutorial(); // K2: сброс обучения при новом забеге
     progressEl.textContent = '0';
     startBtn.disabled = false;
     startBtn.textContent = 'Тест уровня';
@@ -4462,6 +4640,13 @@ function rebuildLevel(data) {
     currentLevelData = data;
     ({ objects: level, length: levelLength } = buildLevel(data));
     buildCheckpoints();
+    // J1: обновляем шкалу сложности в HUD
+    if (difficultyEl) {
+        const d = difficultyInfo(data.difficulty);
+        difficultyEl.textContent = d.name + ' ' + '★'.repeat(d.stars);
+    }
+    const dsel = document.getElementById('difficulty-sel');
+    if (dsel) dsel.value = data.difficulty || 'easy';
 }
 function saveLevel(data = currentLevelData) {
     currentLevelData = data;
