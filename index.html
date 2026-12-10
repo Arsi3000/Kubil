@@ -3020,6 +3020,10 @@ function closeEditor2() {
     editor2State.open = false;
     root.classList.remove('active');
     saveEditor2Draft();
+    // Возвращаем кнопку «Начать»: openEditor2() её скрыл, а после выхода
+    // игра не запущена — без кнопки экран застывал (баг из скриншота).
+    const startBtnEl = document.getElementById('start-btn');
+    if (startBtnEl) { startBtnEl.disabled = false; startBtnEl.style.display = 'block'; startBtnEl.textContent = 'Начать'; }
 }
 // ==== Шаг 6: Test-режим с возвратом в редактор ====
 function startEditor2Test() {
