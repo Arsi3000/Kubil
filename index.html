@@ -887,6 +887,12 @@ const CONFIG = {
     groundHeight: 100, playerSize: 44,
     shipThrustUp: 2600, shipThrustDown: 1800, shipMaxV: 650,
     ballImpulse: 400,
+    // P0: новые режимы (по физике OpenGD / RobTop)
+    ufoImpulse: 620,          // UFO: фиксированный импульс вверх по тапу
+    robotJump: 700,           // robot: базовый прыжок (увеличивается при удержании)
+    robotHoldBonus: 420,      // robot: доп. высота за полное удержание
+    robotHoldTime: 0.22,      // robot: время до максимальной высоты (с)
+    spiderHoldTime: 0.0,      // spider: мгновенный телепорт (без дуги)
 
     // G2: цепочка источников mp3 (первый рабочий побеждает).
     // Пробуем по очереди, как web-dashers tryHost — при падении узла/квоты есть запасной.
@@ -1300,6 +1306,39 @@ if (bpmDetectBtn) {
 }
 
 let startTime = 0;
+// P0: speed-порталы. x считается детерминированно как функция elapsed:
+// каждый сегмент = speed_i * (elapsed - segStartElapsed), суммируется по отрезкам.
+// Никакого `+= speed*dt` — позиция всегда воспроизводима при перезапуске.
+const SPEED_STEPS = [
+    { name: 'slow',      mul: 0.807, color: '#38bdf8' },
+    { name: 'normal',    mul: 1.000, color: '#94a3b8' },
+    { name: 'fast',      mul: 1.243, color: '#a3e635' },
+    { name: 'veryfast',  mul: 1.502, color: '#fbbf24' },
+    { name: 'extreme',   mul: 1.849, color: '#f43f5e' },
+];
+let speedState = {
+    mul: 1, segStartElapsed: 0, segStartX: 0,
+    segments: [],   // [{fromElapsed, mul, x0}]
+};
+function resetSpeedState() {
+    speedState.mul = 1;
+    speedState.segStartElapsed = 0;
+    speedState.segStartX = 0;
+    speedState.segments = [{ fromElapsed: 0, mul: 1, x0: 0 }];
+}
+// Позиция по времени с учётом всех смен скорости (детерминированно)
+function distanceAtElapsed(elapsed) {
+    const segs = speedState.segments;
+    let x = 0;
+    for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        const end = (i + 1 < segs.length) ? segs[i + 1].fromElapsed : elapsed;
+        const span = Math.max(0, Math.min(elapsed, end) - s.fromElapsed);
+        x += s.mul * CONFIG.speed * span;
+        if (elapsed <= end) break;
+    }
+    return x;
+}
 let isRunning = false;
 let paused = false;
 let pausedElapsed = 0;
@@ -1415,7 +1454,7 @@ function normalizeObject(raw) {
     switch (raw.type) {
         case 'spike': o.flip = !!raw.flip; break;
         case 'block': o.h = unit * (raw.height || 1); break;
-        case 'portal': o.mode = raw.mode || 'cube'; o.h = unit * 3; break;
+        case 'portal': o.mode = raw.mode || 'cube'; o.speed = raw.speed || null; o.h = unit * 3; break;
         case 'slope':
             o.implemented = true;
             o.dir = raw.dir === 'down' ? 'down' : 'up';
@@ -1511,6 +1550,17 @@ function checkpointIndexAtBeat(beat) {
     }
     return idx;
 }
+// Возвращает множитель скорости на момент бита (для чекпоинтов)
+function speedAtBeat(beat) {
+    let mul = 1;
+    for (const obj of level) {
+        if (obj.type === 'portal' && obj.speed && obj.beat <= beat + 1e-6) {
+            const step = SPEED_STEPS.find(s => s.name === obj.speed);
+            if (step) mul = step.mul;
+        }
+    }
+    return mul;
+}
 // Восстанавливает состояние игрока на момент чекпоинта из objects(level)
 function modeAtBeat(beat) {
     let mode = 'cube';
@@ -1531,6 +1581,8 @@ let player = {
     invulnUntil: 0, slowUntil: 0, slowCharged: false,
     activeBuffs: newBuffs(),
     trail: [], rotation: 0,
+    // P0: состояние новых режимов
+    holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
 };
 let cameraX = -window.innerWidth * 0.3;
 
@@ -1602,9 +1654,14 @@ function updateCurrentLocation() {
 
 function updateModeIndicator(mode) {
     const data = {
-        cube: { icon: '🟦', name: 'КУБ',     color: '#0ff' },
-        ship: { icon: '🚀', name: 'КОРАБЛЬ', color: '#f0f' },
-        ball: { icon: '⚽', name: 'ШАР',     color: '#ff0' },
+        cube:   { icon: '🟦', name: 'КУБ',      color: '#0ff' },
+        ship:   { icon: '🚀', name: 'КОРАБЛЬ',  color: '#f0f' },
+        ball:   { icon: '⚽', name: 'ШАР',      color: '#ff0' },
+        ufo:    { icon: '🛸', name: 'НЛО',      color: '#f80' },
+        wave:   { icon: '〰️', name: 'ВОЛНА',    color: '#ff0' },
+        robot:  { icon: '🤖', name: 'РОБОТ',    color: '#f55' },
+        spider: { icon: '🕷️', name: 'ПАУК',     color: '#f55' },
+        swing:  { icon: '🎢', name: 'СВИНГ',    color: '#ff0' },
     };
     const d = data[mode] || data.cube;
     modeIndicatorEl.textContent = d.icon + ' ' + d.name;
@@ -1621,9 +1678,14 @@ function setMode(newMode) {
     player.gravityDir = 1;
     player.gravityTarget = 1;
     player.holding = false;
-    player.grounded = newMode !== 'ship';
+    player.grounded = newMode !== 'ship' && newMode !== 'ufo' && newMode !== 'wave' && newMode !== 'swing' && newMode !== 'robot';
     player.trail.length = 0;
     player.rotation = 0;
+    // P0: состояние новых режимов
+    player.holdStart = 0;        // robot — начало удержания
+    player.waveBase = null;      // wave — база Y для детерминированной траектории
+    player.waveElapsed = 0;      // wave — время в режиме
+    player.spiderLock = 0;       // spider — кулдаун телепорта
     updateGravityIndicator();
     music.sfx('mode');
     const gy = window.innerHeight - CONFIG.groundHeight;
@@ -1654,7 +1716,11 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     // #9: баффы сохраняются при респавне с чекпоинта, сбрасываются при новом забеге
     if (!fromBeat && !snapshot) { player.activeBuffs = newBuffs(); updateBuffBar(); }
     player.holding = false;
-    player.grounded = player.mode !== 'ship';
+    player.grounded = player.mode !== 'ship' && player.mode !== 'ufo' && player.mode !== 'wave' && player.mode !== 'swing' && player.mode !== 'robot';
+    player.holdStart = 0;
+    player.waveElapsed = 0;
+    player.spiderLock = 0;
+    player.mini = false;
     player.alive = true;
     player.trail.length = 0;
     player.rotation = 0;
@@ -1705,6 +1771,15 @@ function startRun(fromBeat = 0) {
     const when = music.ctx.currentTime + LEAD_IN;
     const musicStart = music.start(fromBeat, when);
     startTime = musicStart + offsetSec;
+    resetSpeedState(); // P0: сброс speed-сегментов на каждом забеге
+    // При рестарте с чекпоинта сразу применяем скорость, которая была на этом бите
+    if (fromBeat > 0) {
+        const spd = speedAtBeat(fromBeat);
+        if (spd !== 1) {
+            speedState.mul = spd;
+            speedState.segments[0].mul = spd;
+        }
+    }
     isRunning = true;
     paused = false;
     // F1/F4/F5: сброс слоёв, ритм-комбо и старт записи реплея
@@ -1812,6 +1887,53 @@ function onAction(type) {
             music.pulseLayer('hihat', 2);
             for (let i = 0; i < 8; i++) spawnP(player.x - cameraX, gy - player.y - player.h / 2, rand(-80, 80), rand(-80, 80), '#ff0', rand(0.3, 0.5), rand(2, 4));
         }
+    } else if (player.mode === 'ufo') {
+        // UFO: тап в воздухе = фиксированный импульс вверх (как Flappy Bird)
+        if (type === 'down') {
+            player.vy = CONFIG.ufoImpulse * player.gravityDir;
+            player.grounded = false;
+            music.sfx('jump');
+            scoreRhythm();
+            music.pulseLayer('hihat', 2);
+            for (let i = 0; i < 6; i++) spawnP(player.x - cameraX, gy - player.y - player.h / 2, rand(-60, 60), rand(-40, 40), '#f80', rand(0.25, 0.45), rand(2, 3));
+        }
+    } else if (player.mode === 'robot') {
+        // Robot: короткий тап = низкий прыжок, удержание = выше
+        if (type === 'down' && player.grounded) {
+            player.holdStart = music.ctx.currentTime;
+            player.vy = CONFIG.robotJump * player.gravityDir;
+            player.grounded = false;
+            player.rotation = 0;
+            music.sfx('jump');
+            scoreRhythm();
+            music.pulseLayer('hihat', 2);
+        }
+    } else if (player.mode === 'spider') {
+        // Spider: мгновенный телепорт на противоположную поверхность
+        if (type === 'down' && !player.spiderLock) {
+            const now = music.ctx ? music.ctx.currentTime : 0;
+            if (now - player.spiderLock > 0.05) {
+                player.gravityTarget = -player.gravityTarget;
+                player.gravityDir = player.gravityTarget;
+                const ceiling = getCeilingHeight();
+                if (player.y <= ceiling / 2) {
+                    player.y = ceiling - player.h; // к потолку
+                    player.vy = 0;
+                } else {
+                    player.y = 0; // к полу
+                    player.vy = 0;
+                }
+                player.spiderLock = now;
+                updateGravityIndicator();
+                music.sfx('mode');
+                scoreRhythm();
+                music.pulseLayer('hihat', 2);
+                for (let i = 0; i < 10; i++) spawnP(player.x - cameraX, gy - player.y - player.h / 2, rand(-100, 100), rand(-100, 100), '#f55', rand(0.3, 0.5), rand(2, 3));
+            }
+        }
+    } else if (player.mode === 'wave' || player.mode === 'swing') {
+        // Wave/Swing: удержание меняет направление, скорость постоянна
+        player.holding = (type === 'down');
     }
 }
 
@@ -2025,6 +2147,62 @@ function updatePlayerPhysics(dt) {
             (player.gravityDir === 1  && player.y <= 0.5) ||
             (player.gravityDir === -1 && player.y + player.h >= ceilingHeight - 0.5);
         player.rotation += 12 * dt * (player.gravityDir > 0 ? 1 : -1);
+
+    } else if (player.mode === 'ufo') {
+        // UFO: гравитация постоянна, тап даёт импульс (см. onAction)
+        player.vy -= CONFIG.gravity * player.gravityDir * slowMul * dt;
+        player.y += player.vy * dt;
+        if (player.y <= 0) { player.y = 0; if (player.vy < 0) player.vy = 0; }
+        if (player.y + player.h >= ceilingHeight) { player.y = ceilingHeight - player.h; if (player.vy > 0) player.vy = 0; }
+        player.rotation = Math.max(-0.4, Math.min(0.4, player.vy / 1200));
+
+    } else if (player.mode === 'robot') {
+        // Robot: удержание увеличивает силу прыжка (макс. через robotHoldTime)
+        if (!player.grounded && player.holdStart && player.vy > 0) {
+            const now = music.ctx ? music.ctx.currentTime : 0;
+            const hold = Math.max(0, Math.min(1, (now - player.holdStart) / CONFIG.robotHoldTime));
+            player.vy += CONFIG.robotHoldBonus * hold * dt / CONFIG.robotHoldTime;
+        }
+        player.vy -= CONFIG.gravity * player.gravityDir * slowMul * dt;
+        player.y += player.vy * dt;
+        if (player.y <= 0) {
+            player.y = 0; if (player.vy < 0) player.vy = 0;
+            player.grounded = true; player.holdStart = 0;
+            player.rotation = 0;
+        } else player.grounded = false;
+        if (player.y + player.h >= ceilingHeight) { player.y = ceilingHeight - player.h; if (player.vy > 0) player.vy = 0; }
+
+    } else if (player.mode === 'spider') {
+        // Spider: гравитация как у куба, но телепорт по тапу (onAction)
+        player.vy -= CONFIG.gravity * player.gravityDir * slowMul * dt;
+        player.y += player.vy * dt;
+        if (player.y <= 0) { player.y = 0; if (player.vy < 0) player.vy = 0; }
+        if (player.y + player.h >= ceilingHeight) { player.y = ceilingHeight - player.h; if (player.vy > 0) player.vy = 0; }
+        player.rotation += 8 * dt * (player.gravityDir > 0 ? 1 : -1);
+
+    } else if (player.mode === 'wave') {
+        // Wave: прямая линия ровно под 45° (vx = speed, vy = ±speed).
+        // Mini-wave даёт ±63.435° (vy = ±2*speed). Без ускорения.
+        const dir = player.holding ? 1 : -1;
+        const slope = player.mini ? 2 : 1;
+        player.vy = dir * slope * CONFIG.speed * player.gravityDir;
+        player.y += player.vy * dt;
+        player.waveElapsed += dt;
+        if (player.y <= 0) { player.y = 0; player.vy = 0; }
+        if (player.y + player.h >= ceilingHeight) { player.y = ceilingHeight - player.h; player.vy = 0; }
+        player.rotation = 0;
+        if (player.holding) {
+            for (let i = 0; i < 2; i++) spawnP(player.x - cameraX - player.w / 2, gy - player.y - player.h / 2 + rand(-3, 3), rand(-160, -110), rand(-15, 15), '#ff0', rand(0.2, 0.4), rand(1, 3));
+        }
+
+    } else if (player.mode === 'swing') {
+        // Swing: дуга (в отличие от прямой wave). Угол плавно следует за удержанием.
+        const targetRot = player.holding ? -0.6 : 0.6;
+        player.rotation += (targetRot - player.rotation) * Math.min(1, dt * 8);
+        player.vy = Math.sin(player.rotation) * CONFIG.speed * 0.9;
+        player.y += player.vy * dt;
+        if (player.y <= 0) { player.y = 0; player.vy = 0; }
+        if (player.y + player.h >= ceilingHeight) { player.y = ceilingHeight - player.h; player.vy = 0; }
     }
 
     checkPads(dt); // пэды срабатывают при касании, без тапа
@@ -2036,8 +2214,8 @@ function updatePlayerPhysics(dt) {
 
     // Случайные искры за игроком
     if (Math.random() < 0.5) {
-        const colors = { cube: '#0ff', ship: '#f0f', ball: '#ff0' };
-        spawnP(player.x - cameraX - player.w / 2, gy - player.y - player.h / 2 + rand(-player.h / 2, player.h / 2), rand(-150, -50), rand(-15, 15), colors[player.mode], rand(0.3, 0.6), rand(2, 3));
+        const colors = { cube: '#0ff', ship: '#f0f', ball: '#ff0', ufo: '#f80', wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0' };
+        spawnP(player.x - cameraX - player.w / 2, gy - player.y - player.h / 2 + rand(-player.h / 2, player.h / 2), rand(-150, -50), rand(-15, 15), colors[player.mode] || '#0ff', rand(0.3, 0.6), rand(2, 3));
     }
 }
 
@@ -2181,12 +2359,30 @@ function processRespawn() {
     startRun(fromBeat);
 }
 
-function checkPortals(dt) {
-    const prevX = player.x - CONFIG.speed * dt;
+function checkPortals(elapsed, dt) {
+    const prevX = player.x - CONFIG.speed * speedState.mul * dt;
     let triggered = false;
     for (const obj of level) {
         if (obj.type !== 'portal') continue;
-        if (obj.x > prevX && obj.x <= player.x) { setMode(obj.mode); triggered = true; }
+        if (obj.x > prevX && obj.x <= player.x) {
+            // Speed-портал: новый множитель, фиксируем границу сегмента по времени.
+            if (obj.speed) {
+                const step = SPEED_STEPS.find(s => s.name === obj.speed);
+                if (step && step.mul !== speedState.mul) {
+                    speedState.mul = step.mul;
+                    speedState.segStartElapsed = elapsed;
+                    speedState.segStartX = player.x;
+                    speedState.segments.push({ fromElapsed: elapsed, mul: step.mul, x0: player.x });
+                    // Визуальная обратная связь как в оригинале
+                    explode(player.x - cameraX, window.innerHeight - CONFIG.groundHeight - player.y, step.color, 18);
+                    screenShake = Math.max(screenShake, 6);
+                    music.sfx('mode');
+                }
+            } else if (obj.mode) {
+                setMode(obj.mode);
+            }
+            triggered = true;
+        }
     }
     portalThisFrame = triggered;
 }
@@ -2243,7 +2439,7 @@ function update(dt) {
         progressEl.textContent = '0';
         return;
     }
-    player.x = elapsed * CONFIG.speed;
+    player.x = distanceAtElapsed(elapsed);
 
     // F5: запись ghost-кадра каждые 0.25 бита
     recordGhost(dt);
@@ -2271,7 +2467,7 @@ function update(dt) {
 
     updateCurrentLocation();
     updatePlayerPhysics(dt);
-    checkPortals(dt);
+    checkPortals(elapsed, dt);
     updateGravityZones(dt); // #10: portal → zone → collisions
 
     const targetCamX = player.x - window.innerWidth * 0.3;
@@ -2488,7 +2684,14 @@ function render() {
             ctx.strokeRect(sx, sy, obj.w, obj.h);
             ctx.shadowBlur = 0;
         } else if (obj.type === 'portal') {
-            const color = obj.mode === 'ship' ? '#f0f' : obj.mode === 'ball' ? '#ff0' : '#0ff';
+            let color = '#0ff';
+            if (obj.speed) {
+                const step = SPEED_STEPS.find(s => s.name === obj.speed);
+                color = step ? step.color : '#94a3b8';
+            } else {
+                const modeColors = { ship: '#f0f', ball: '#ff0', ufo: '#f80', wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0' };
+                color = modeColors[obj.mode] || '#0ff';
+            }
             ctx.fillStyle = color + '30';
             ctx.fillRect(sx, sy, obj.w, obj.h);
             neonLine(ctx, color, fx.beatPulse, 2);
@@ -2728,7 +2931,11 @@ function render() {
 }
 
 function playerColor() {
-    return player.mode === 'cube' ? '#0ff' : player.mode === 'ship' ? '#f0f' : '#ff0';
+    const colors = {
+        cube: '#0ff', ship: '#f0f', ball: '#ff0', ufo: '#f80',
+        wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0',
+    };
+    return colors[player.mode] || '#0ff';
 }
 // ---- Скины игрока: 3 процедурных стиля, локальные координаты (-s/2..s/2) ----
 function drawCubeCyber(ctx, s) {
@@ -2866,6 +3073,57 @@ function drawPlayer(groundY, camX) {
         ctx.moveTo(-size * 0.3, 0);
         ctx.lineTo(size * 0.3, 0);
         ctx.stroke();
+    } else if (player.mode === 'ufo') {
+        // НЛО: тарелка с куполом
+        ctx.fillStyle = '#f80';
+        ctx.beginPath(); ctx.ellipse(0, 0, size * 0.55, size * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.ellipse(0, -size * 0.16, size * 0.22, size * 0.16, 0, Math.PI, 0); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#111';
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * size * 0.3, size * 0.08, size * 0.05, 0, Math.PI * 2); ctx.fill(); }
+    } else if (player.mode === 'wave') {
+        // Волна: стрелка по направлению движения (вверх/вниз)
+        const up = player.vy > 0;
+        ctx.fillStyle = '#ff0';
+        ctx.beginPath();
+        ctx.moveTo(0, up ? -size / 2 : size / 2);
+        ctx.lineTo(size * 0.4, up ? size / 2 : -size / 2);
+        ctx.lineTo(-size * 0.4, up ? size / 2 : -size / 2);
+        ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+    } else if (player.mode === 'robot') {
+        // Робот: квадрат с «глазами» и антенной
+        skin.cube(ctx, size);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#111';
+        ctx.fillRect(-size * 0.22, -size * 0.12, size * 0.16, size * 0.14);
+        ctx.fillRect(size * 0.06, -size * 0.12, size * 0.16, size * 0.14);
+        ctx.fillStyle = '#f55';
+        ctx.fillRect(-size * 0.04, -size * 0.42, size * 0.08, size * 0.2);
+    } else if (player.mode === 'spider') {
+        // Паук: восьмиугольник с лапками
+        ctx.fillStyle = '#f55';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const r = size * 0.42;
+            const x = Math.cos(a) * r, y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+            const a = Math.PI * (0.15 + i * 0.23);
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * size * 0.4, Math.sin(a) * size * 0.4);
+            ctx.lineTo(Math.cos(a) * size * 0.62, Math.sin(a) * size * 0.62);
+            ctx.stroke();
+        }
+    } else if (player.mode === 'swing') {
+        drawShipPath(ctx, size);
     }
     ctx.restore();
 }
@@ -2908,6 +3166,18 @@ const OBJECT_CATALOG = {
         { type: 'portal', icon: '🚀', label: 'Корабль', defaults: { mode: 'ship' } },
         { type: 'portal', icon: '⬛', label: 'Куб',     defaults: { mode: 'cube' } },
         { type: 'portal', icon: '⚽', label: 'Шар',     defaults: { mode: 'ball' } },
+        { type: 'portal', icon: '🛸', label: 'НЛО',     defaults: { mode: 'ufo' } },
+        { type: 'portal', icon: '〰️', label: 'Волна',   defaults: { mode: 'wave' } },
+        { type: 'portal', icon: '🤖', label: 'Робот',   defaults: { mode: 'robot' } },
+        { type: 'portal', icon: '🕷️', label: 'Паук',    defaults: { mode: 'spider' } },
+        { type: 'portal', icon: '🎢', label: 'Свинг',   defaults: { mode: 'swing' } },
+    ]},
+    speed: { icon: '⚡', label: 'Скорость', items: [
+        { type: 'portal', icon: '🐢', label: 'Медл.',  defaults: { speed: 'slow' } },
+        { type: 'portal', icon: '⚪', label: 'Норма',  defaults: { speed: 'normal' } },
+        { type: 'portal', icon: '⚡', label: 'Быстр.', defaults: { speed: 'fast' } },
+        { type: 'portal', icon: '⚡', label: 'Оч.быстр.', defaults: { speed: 'veryfast' } },
+        { type: 'portal', icon: '🔥', label: 'Экстрим', defaults: { speed: 'extreme' } },
     ]},
     boosters: { icon: '⭕', label: 'Бустеры', items: [
         { type: 'orb', icon: '🟡', label: 'Орб ж',   defaults: { color: 'yellow' } },
