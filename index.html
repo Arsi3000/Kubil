@@ -327,6 +327,42 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   .mode-diamond{width:33px;height:33px}
   .mode-diamond span{font-size:8px}
 }
+
+/* ===== Финиш уровня: мягкий оверлей вместо резкого обрыва ===== */
+#finish-overlay{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 40%,rgba(8,14,28,.55),rgba(3,6,14,.88));
+  backdrop-filter:blur(4px);pointer-events:auto}
+#finish-overlay.show{display:flex;animation:finIn .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes finIn{from{opacity:0}to{opacity:1}}
+.finish-card{position:relative;width:min(92vw,420px);padding:26px 24px 22px;text-align:center;
+  background:linear-gradient(160deg,rgba(20,30,52,.97),rgba(9,14,26,.98));
+  border:1px solid rgba(96,165,250,.55);border-radius:20px;
+  box-shadow:0 0 0 1px rgba(96,165,250,.12),0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);
+  animation:finCard .5s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes finCard{from{transform:translateY(18px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+.finish-badge{display:flex;justify-content:center;margin-bottom:8px;color:#fbbf24;filter:drop-shadow(0 0 12px rgba(251,191,36,.6))}
+.finish-badge .ic{width:44px;height:44px}
+.finish-title{font-size:26px;font-weight:800;letter-spacing:.5px;color:#eaf2ff;
+  background:linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;margin-bottom:6px}
+.finish-sub{font-size:13px;color:#9fb3c8;margin-bottom:10px}
+.finish-stars{font-size:30px;letter-spacing:6px;color:#fbbf24;text-shadow:0 0 14px rgba(251,191,36,.55);margin-bottom:18px}
+.finish-actions{display:flex;flex-direction:column;gap:10px}
+.finish-actions button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  padding:12px 16px;font-size:15px;font-weight:700;color:#04203a;border:none;border-radius:12px;cursor:pointer;
+  transition:transform .12s,filter .12s}
+.finish-actions button:active{transform:scale(.97)}
+.finish-actions button:hover{filter:brightness(1.08)}
+#finish-replay{background:linear-gradient(135deg,#94a3b8,#475569);color:#eaf2ff}
+#finish-next{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3a2600;
+  box-shadow:0 4px 18px rgba(251,191,36,.35)}
+#finish-continue{background:linear-gradient(135deg,#60a5fa,#3b82f6);color:#04203a}
+.finish-hint{font-size:11px;color:#6b7f96;margin-top:14px}
+@media (max-width:520px){
+  .finish-card{padding:20px 16px 18px}
+  .finish-title{font-size:22px}
+  .finish-badge{font-size:38px}
+}
 </style>
 </head>
 <body>
@@ -542,6 +578,21 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 <div id="pause-actions">
     <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
     <button id="pause-restart"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
+</div>
+<!-- Финиш уровня: относительный финиш без резкого обрыва -->
+<div id="finish-overlay">
+    <div class="finish-card">
+        <div class="finish-badge"><svg class="ic"><use href="#i-flag"/></svg></div>
+        <div class="finish-title">Уровень пройден!</div>
+        <div class="finish-sub" id="finish-sub">Финиш · попыток: <span id="finish-attempts">0</span></div>
+        <div class="finish-stars" id="finish-stars">★☆☆☆☆</div>
+        <div class="finish-actions">
+            <button id="finish-replay"><svg class="ic sm"><use href="#i-restart"/></svg> Ещё раз</button>
+            <button id="finish-next"><svg class="ic sm"><use href="#i-star"/></svg> Повысить уровень</button>
+            <button id="finish-continue"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
+        </div>
+        <div class="finish-hint">Повысить уровень — сложность +1 и новый забег</div>
+    </div>
 </div>
 
 <script>
@@ -1077,6 +1128,13 @@ const pauseActions = document.getElementById('pause-actions');
 const pauseResumeBtn = document.getElementById('pause-resume');
 const pauseRestartBtn = document.getElementById('pause-restart');
 const attemptsEl = document.getElementById('attempts');
+// Финиш уровня
+const finishOverlay = document.getElementById('finish-overlay');
+const finishAttemptsEl = document.getElementById('finish-attempts');
+const finishStarsEl = document.getElementById('finish-stars');
+const finishReplayBtn = document.getElementById('finish-replay');
+const finishNextBtn = document.getElementById('finish-next');
+const finishContinueBtn = document.getElementById('finish-continue');
 const tutorialHintEl = document.getElementById('tutorial-hint');
 let tutorialDeaths = 0, tutorialShown = false; // K2
 function showTutorial(msg) {
@@ -1412,6 +1470,21 @@ function drawDeathMarks(groundY, camX) {
     ctx.restore();
 }
 
+// ---- Финиш уровня: мягкий оверлей с предложением повысить сложность ----
+// stars — 1..5 по числу попыток (чем меньше попыток, тем больше звёзд).
+function showFinishOverlay() {
+    if (!finishOverlay) return;
+    if (finishAttemptsEl) finishAttemptsEl.textContent = attempts;
+    const stars = Math.max(1, 5 - Math.max(0, attempts - 1));
+    if (finishStarsEl) finishStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+    finishOverlay.classList.add('show');
+    // Фокус на главном действии — повысить уровень
+    if (finishNextBtn) finishNextBtn.focus();
+}
+function hideFinishOverlay() {
+    if (finishOverlay) finishOverlay.classList.remove('show');
+}
+
 // ============================================================
 //  Particles / screen shake / bloom (Фаза D)
 // ============================================================
@@ -1687,6 +1760,10 @@ let respawnSnapshot = null;      // { mode, gravityDir } на момент ЧП
 let respawnAt = 0;               // время AudioContext для отложенного респавна (0 = нет)
 let cpFlashUntil = 0;            // время AudioContext, до которого виден flash
 let deathsInPractice = 0;
+// Относительный финиш: игрок пробегает ещё немного за чертой, затем оверлей
+const FINISH_RUNOUT = CONFIG.pixelsPerBeat * 2; // ~2 бита «добежать» до финиша
+let finishPending = false;
+let finishOvershoot = 0;
 
 // Палитры локаций CS/PUBG (неоновый киберпанк). Границы — в битах.
 const LOCATION_PRESETS = [
@@ -2387,6 +2464,8 @@ window.addEventListener('keydown', (e) => {
 startBtn.addEventListener('click', async () => {
     if (isRunning) return;
     startBtn.disabled = true;
+    hideFinishOverlay();
+    finishPending = false;
     respawnAt = 0;
     reachedCheckpoint = -1;
     respawnBeat = 0;
@@ -2439,6 +2518,48 @@ if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', () => {
     resetPlayer();
     startRun(0);
 });
+
+// ==== Финиш уровня: действия оверлея ====
+function finishRestart() {
+    hideFinishOverlay();
+    finishPending = false;
+    respawnAt = 0;
+    reachedCheckpoint = -1;
+    respawnBeat = 0;
+    respawnSnapshot = null;
+    clearDeathMarks();
+    attempts++;
+    if (attemptsEl) attemptsEl.textContent = attempts;
+    resuming = false;
+    resetPlayer();
+    startRun(0);
+}
+function finishNextLevel() {
+    hideFinishOverlay();
+    finishPending = false;
+    // Повышаем сложность на одну ступень по шкале GD и сохраняем уровень.
+    // Текущее значение берём из селектора/уровня; по умолчанию easy.
+    const order = DIFFICULTY_SCALE.map(d => d.key);
+    const source = (difficultySel && difficultySel.value) || currentLevelData.difficulty || 'easy';
+    const cur = order.indexOf(source);
+    const next = order[Math.min(order.length - 1, Math.max(0, cur) + 1)];
+    currentLevelData.difficulty = next;
+    if (typeof difficultyEl !== 'undefined' && difficultyEl) {
+        const d = difficultyInfo(next);
+        difficultyEl.textContent = d.name + ' ' + '★'.repeat(d.stars);
+    }
+    if (typeof difficultySel !== 'undefined' && difficultySel) difficultySel.value = next;
+    if (typeof saveLevel === 'function') saveLevel();
+    finishRestart();
+}
+if (finishReplayBtn) finishReplayBtn.addEventListener('click', finishRestart);
+if (finishNextBtn) finishNextBtn.addEventListener('click', finishNextLevel);
+if (finishContinueBtn) finishContinueBtn.addEventListener('click', () => {
+    // Продолжить: просто закрыть оверлей, оставив поле доступным для осмотра
+    hideFinishOverlay();
+    if (typeof showStatus === 'function') showStatus('Финиш · осмотрите уровень');
+});
+
 window.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') return;
     if (editor && editor.classList.contains('active')) return;
@@ -2992,16 +3113,25 @@ function update(dt) {
         } else if (!active && lastBlindZone) lastBlindZone = null;
     }
 
-    if (player.x >= levelLength && player.alive) {
+    // Относительный финиш: не резкий обрыв, а плавный проход через финишную черту.
+    // Игрок продолжает бежать ещё FINISH_RUNOUT пикселей, затем появляется оверлей.
+    if (player.x >= levelLength && player.alive && !finishPending) {
+        finishPending = true;
+        finishOvershoot = player.x - levelLength;
+        saveGhost(); // F5: сохраняем лучший забег
+        if (typeof showStatus === 'function') showStatus('Финиш!');
+        music.sfx('mode');
+        if (typeof explode === 'function') {
+            explode(player.x - cameraX, window.innerHeight - CONFIG.groundHeight - player.y, '#fbbf24', 26);
+        }
+    }
+    if (finishPending && player.x >= levelLength + FINISH_RUNOUT) {
         isRunning = false;
         music.stop();
-        saveGhost(); // F5: сохраняем лучший забег
         clearDeathMarks(); // #7: после победы поле чистое
-        // BUG-007 fix: без setTimeout — сразу по аудио-времени, без модального alert
-        if (typeof showStatus === 'function') showStatus('Уровень пройден');
-        startBtn.disabled = false;
-        startBtn.textContent = 'Играть снова';
-        startBtn.style.display = 'block';
+        player.holding = false;
+        if (typeof showFinishOverlay === 'function') showFinishOverlay();
+        finishPending = false;
     }
 }
 
@@ -3880,10 +4010,21 @@ function closeEditor2(silent) {
     saveEditor2Draft();
     // BUG-020 fix: при запуске теста кнопку не показываем (иначе мигание block→none)
     if (silent) return;
-    // Возвращаем кнопку «Начать»: openEditor2() её скрыл, а после выхода
-    // игра не запущена — без кнопки экран застывал (баг из скриншота).
+    // Возвращаем управление после выхода из редактора. Раньше показывали только
+    // «Начать», и экран застывал без «Продолжить/Заново» (баг из скриншота).
+    // Ставим игру на паузу и показываем панель с обеими кнопками.
     const startBtnEl = document.getElementById('start-btn');
-    if (startBtnEl) { startBtnEl.disabled = false; startBtnEl.style.display = 'block'; startBtnEl.textContent = 'Начать'; }
+    if (startBtnEl) { startBtnEl.disabled = false; startBtnEl.style.display = 'none'; startBtnEl.textContent = 'Начать'; }
+    if (typeof pauseActions !== 'undefined' && pauseActions) pauseActions.classList.add('show');
+    if (typeof setPauseIcon === 'function') setPauseIcon(true);
+    // Если забег был запущен — корректно встаём на паузу, иначе «Продолжить»
+    // стартует свежий забег с начала.
+    if (typeof isRunning !== 'undefined' && isRunning) {
+        if (typeof pauseGame === 'function') pauseGame();
+    } else {
+        paused = true;
+        pausedElapsed = 0;
+    }
 }
 // ==== Шаг 6: Test-режим с возвратом в редактор ====
 function startEditor2Test() {
