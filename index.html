@@ -12,22 +12,36 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #settings { position: absolute; top: 84px; right: 16px; color: #e6eef7; font-size: 13px; background: rgba(9,16,30,.72); border: 1px solid rgba(96,165,250,.25); border-radius: 10px; padding: 10px 12px; pointer-events: auto; line-height: 1.8; min-width: 220px; }
 #settings { display: none; }
 #settings.open { display: block; }
-/* Верхняя правая панель: пауза + настройки в одной красивой рамке; настройки ниже, без наложений */
-#top-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 11;
-    background: rgba(9,16,30,.82); border: 1px solid rgba(96,165,250,.3); border-radius: 14px;
-    padding: 6px; box-shadow: 0 4px 18px rgba(0,0,0,.45); backdrop-filter: blur(6px);
-    overflow: hidden; isolation: isolate; }
-#top-controls::before { content: ''; position: absolute; inset: -150%; z-index: -1;
-    background: conic-gradient(from 0deg, transparent 0 65%, #22d3ee 78%, #60a5fa 88%, #f472b6 96%, transparent 100%);
-    animation: tc-spin 3.5s linear infinite; }
-#top-controls::after { content: ''; position: absolute; inset: 1px; border-radius: 13px;
+/* Единая верхняя рамка: 3 одинаковые кнопки + ромб режима героя — всё в одной оправе */
+#hud-frame { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex;
+    align-items: center; gap: 8px; z-index: 11; padding: 6px 8px;
+    background: rgba(9,16,30,.82); border: 1px solid rgba(96,165,250,.35); border-radius: 16px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.5), inset 0 0 18px rgba(34,211,238,.06);
+    backdrop-filter: blur(8px); isolation: isolate; }
+#hud-frame::before { content: ''; position: absolute; inset: -1px; border-radius: 16px; z-index: -1;
+    background: linear-gradient(120deg, #22d3ee, #60a5fa, #f472b6, #22d3ee);
+    background-size: 300% 300%; animation: hud-shift 6s ease infinite; opacity: .55; }
+#hud-frame::after { content: ''; position: absolute; inset: 1px; border-radius: 15px;
     background: rgba(9,16,30,.94); z-index: -1; }
-@keyframes tc-spin { to { transform: rotate(360deg); } }
-#top-controls button { padding: 8px; width: 44px; height: 44px; min-height: 44px; justify-content: center; font: inherit; font-size: 13px; font-weight: 700;
-    background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 8px;
-    color: #e6eef7; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
-#top-controls button:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; }
-#top-controls button:disabled { opacity: .4; cursor: not-allowed; }
+@keyframes hud-shift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+/* Все четыре элемента строго одинакового размера 46x46 */
+.hud-btn, #mode-indicator { width: 46px; height: 46px; min-width: 46px; min-height: 46px; flex: 0 0 46px; }
+.hud-btn { display: flex; align-items: center; justify-content: center; padding: 0;
+    background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 10px;
+    color: #e6eef7; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.hud-btn .ic { width: 22px; height: 22px; }
+.hud-btn:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; }
+.hud-btn:active { transform: scale(.92); }
+.hud-btn:disabled { opacity: .4; cursor: not-allowed; }
+#mode-indicator { display: flex; align-items: center; justify-content: center; position: relative;
+    cursor: default; }
+/* Ромб, в котором пишем вид героя (куб / ракета / корабль) */
+.mode-diamond { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,255,255,.1); border: 2px solid currentColor; border-radius: 8px;
+    transform: rotate(45deg); box-shadow: 0 0 14px currentColor, inset 0 0 12px rgba(0,255,255,.15);
+    transition: border-color .2s, box-shadow .2s, background .2s; }
+.mode-diamond span { transform: rotate(-45deg); font-size: 9px; font-weight: 800;
+    letter-spacing: .5px; white-space: nowrap; text-shadow: 0 0 8px currentColor; }
 #replay-panel { position: absolute; top: 84px; right: 16px; width: 300px; z-index: 20; display: none;
     background: rgba(9,16,30,.95); border: 1px solid rgba(167,139,250,.4); border-radius: 12px;
     padding: 12px; color: #e6eef7; font-size: 12px; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
@@ -47,7 +61,6 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #settings input[type="number"] { width: 64px; background: #0b1524; color: #e6eef7; border: 1px solid #2b3d55; border-radius: 5px; padding: 2px 4px; font: inherit; }
 #settings select { background: #0b1524; color: #e6eef7; border: 1px solid #2b3d55; border-radius: 5px; padding: 2px 4px; font: inherit; }
 #settings button, #editor button, .tool-btn { font-family: inherit; }
-#mode-indicator { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 22px; background: rgba(10,10,30,.8); border: 2px solid #0ff; border-radius: 30px; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #0ff; text-shadow: 0 0 10px #0ff; z-index: 9; box-shadow: 0 0 20px rgba(0,255,255,.4); pointer-events: none; transition: color .2s, border-color .2s, text-shadow .2s, box-shadow .2s; }
 #gravity-indicator { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); color: #f59e0b; font-size: 12px; font-weight: 700; background: rgba(9,16,30,.72); border: 1px solid #f59e0b; border-radius: 8px; padding: 4px 12px; pointer-events: none; display: none; z-index: 9; }
 #gravity-indicator.flipped { display: block; }
 #start-btn { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 14px 36px; font-size: 20px; font-weight: 700; border: none; border-radius: 12px; background: #60a5fa; color: #04203a; cursor: pointer; box-shadow: 0 4px 20px rgba(96,165,250,.4); }
@@ -181,21 +194,7 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
 #ui.hidden{display:none}
 #relic-combo,#relic-combo span{color:var(--accent)}
 
-/* Верхняя панель — пилюлевидные кнопки с иконками */
-#top-controls{padding:6px;gap:6px;border-radius:var(--radius)}
-#top-controls button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;
-    min-height:42px;border-radius:var(--radius-sm);font-size:12.5px;letter-spacing:.3px;
-    background:linear-gradient(180deg,rgba(96,165,250,.2),rgba(96,165,250,.1));
-    border:1px solid var(--line);color:var(--txt);transition:transform .15s,background .15s,border-color .15s}
-#top-controls button:hover{transform:translateY(-1px);background:rgba(96,165,250,.38);border-color:var(--accent-2)}
-#top-controls button .ic{width:16px;height:16px}
-#top-controls button[data-active="1"]{border-color:var(--accent);color:var(--accent)}
-
-/* Режим / гравитация — аккуратные неоновые пилюли */
-#mode-indicator{display:flex;align-items:center;gap:8px;top:16px;padding:8px 20px;
-    background:var(--panel);border:1px solid currentColor;border-radius:999px;
-    backdrop-filter:blur(8px);font-size:12px;letter-spacing:2.5px;box-shadow:0 0 22px rgba(94,234,212,.25)}
-#mode-indicator .ic{width:16px;height:16px}
+/* Единая верхняя рамка (дубли убраны): кнопки и ромб уже заданы выше */
 #gravity-indicator{border-radius:999px;letter-spacing:.6px;background:var(--panel)}
 
 /* Баннеры */
@@ -323,8 +322,10 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 /* Узкие экраны: HUD компактнее, верхняя панель не наезжает */
 @media (max-width:520px){
   #ui{font-size:11px;padding:8px 10px;line-height:1.5}
-  #top-controls button{padding:6px;width:38px;height:38px;min-height:38px}
-  #mode-indicator{font-size:10px;letter-spacing:1.5px;padding:7px 14px}
+  #hud-frame{gap:6px;padding:5px 6px;top:6px}
+  .hud-btn,#mode-indicator{width:40px;height:40px;min-width:40px;min-height:40px;flex-basis:40px}
+  .mode-diamond{width:33px;height:33px}
+  .mode-diamond span{font-size:8px}
 }
 </style>
 </head>
@@ -366,7 +367,15 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 <canvas id="game"></canvas>
-<div id="mode-indicator"><svg class="ic"><use href="#i-palette"/></svg><span id="mode-icon-label">КУБ</span></div>
+<!-- Единая верхняя рамка: 3 кнопки + ромб текущего режима героя -->
+<div id="hud-frame">
+    <button id="pause-btn" class="hud-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg></button>
+    <button id="settings-btn" class="hud-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
+    <button id="replay-btn" class="hud-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg></button>
+    <div id="mode-indicator" title="Вид героя">
+        <div class="mode-diamond"><span id="mode-icon-label">КУБ</span></div>
+    </div>
+</div>
 <div id="gravity-indicator"><svg class="ic sm"><use href="#i-restart"/></svg> Гравитация перевёрнута</div>
 <div id="location-banner"><div class="loc-name">DUST II</div><div class="loc-sub">ЛОКАЦИЯ</div></div>
 <div id="voice-subtitle" style="position:absolute;left:50%;bottom:80px;transform:translateX(-50%);
@@ -383,11 +392,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     Режим: <span id="mode">cube</span><br>
     Сложность: <span id="difficulty">—</span><br>
     Практика: <span id="practice-state">выкл</span> · ЧП: <span id="cp-count">0</span> · Смертей: <span id="practice-deaths">0</span>
-</div>
-<div id="top-controls">
-    <button id="pause-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg></button>
-    <button id="settings-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
-    <button id="replay-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg></button>
 </div>
 <div id="replay-panel">
     <h3><svg class="ic sm"><use href="#i-theater"/></svg> Реплей-театр</h3>
@@ -2005,7 +2009,7 @@ function updateCurrentLocation() {
 function updateModeIndicator(mode) {
     const data = {
         cube:   { ico: 'i-chip',   name: 'КУБ',      color: '#0ff' },
-        ship:   { ico: 'i-bolt',   name: 'КОРАБЛЬ',  color: '#f0f' },
+        ship:   { ico: 'i-bolt',   name: 'РАКЕТА',   color: '#f0f' },
         ball:   { ico: 'i-target', name: 'ШАР',      color: '#ff0' },
         ufo:    { ico: 'i-sound',  name: 'НЛО',      color: '#f80' },
         wave:   { ico: 'i-wave',   name: 'ВОЛНА',    color: '#ff0' },
@@ -2014,14 +2018,17 @@ function updateModeIndicator(mode) {
         swing:  { ico: 'i-pulse',  name: 'СВИНГ',    color: '#ff0' },
     };
     const d = data[mode] || data.cube;
-    const useEl = modeIndicatorEl.querySelector('use');
-    if (useEl) useEl.setAttribute('href', '#' + d.ico);
+    // Название героя пишем внутри ромба: КУБ / РАКЕТА / КОРАБЛЬ (и остальные режимы)
     const labelEl = modeIndicatorEl.querySelector('#mode-icon-label');
     if (labelEl) labelEl.textContent = d.name + (player.mini ? ' · MINI' : ''); // G7
+    // Подсвечиваем ромб цветом текущего режима (边框 / свечение / фон)
     modeIndicatorEl.style.color = d.color;
-    modeIndicatorEl.style.borderColor = d.color;
-    modeIndicatorEl.style.textShadow = `0 0 10px ${d.color}`;
-    modeIndicatorEl.style.boxShadow = `0 0 20px ${d.color}60`;
+    const diamond = modeIndicatorEl.querySelector('.mode-diamond');
+    if (diamond) {
+        diamond.style.borderColor = d.color;
+        diamond.style.background = d.color + '1f';
+        diamond.style.boxShadow = `0 0 14px ${d.color}, inset 0 0 12px ${d.color}33`;
+    }
     modeEl.textContent = mode;
 }
 // G7: mini/full — изменение размера хитбокса (не режим).
