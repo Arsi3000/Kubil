@@ -1497,7 +1497,15 @@ function weatherForLocation(loc) {
 function updateWeather(dt) {
     if (!isRunning || paused || document.hidden) return;
     const loc = getLocationForX(player.x);
-    const cfg = weatherForLocation(loc);
+    let cfg = weatherForLocation(loc);
+    // F: объект weather из редактора перекрывает погоду локации на своей зоне.
+    const beat = music.getBeatFloat ? music.getBeatFloat() : 0;
+    const wobj = (currentLevelData.objects || []).find(o =>
+        o.type === 'weather' && beat >= o.beat && beat <= (o.toBeat || o.beat + 8));
+    if (wobj) {
+        const base = cfg || WEATHER['POCHINKI'];
+        cfg = { ...base, kind: wobj.kind || 'rain' };
+    }
     weatherState.cfg = cfg;
     if (!cfg || cfg.kind === 'fog') {
         weatherState.fog += ((cfg ? cfg.fog : 0) - weatherState.fog) * Math.min(1, dt * 2);
@@ -1880,7 +1888,7 @@ function normalizeObject(raw) {
             o._used = false;
             break;
         case 'deco_block':
-            o.implemented = false;
+            o.implemented = true; // F: рисуется в 07-render, не коллизится
             o.deco = true;
             o.w = unit * (raw.w || 1);
             o.h = unit * (raw.h || 1);
@@ -1910,6 +1918,28 @@ function normalizeObject(raw) {
             o.yTop = Number(raw.yTop) || 0;
             o.yBottom = Number(raw.yBottom) || (window.innerHeight - CONFIG.groundHeight);
             o.h = o.yBottom - o.yTop;
+            break;
+        // F: типы, которые уже обещает редактор.
+        case 'secret':
+            o.implemented = true; // подбирается в checkCollisions как collectible
+            o.w = o.h = unit * 0.8;
+            break;
+        case 'blindZone':
+            o.implemented = false;
+            o.toBeat = Number(raw.toBeat) || (raw.beat + 8);
+            o.opacity = Math.min(1, Math.max(0, Number(raw.opacity) || 0.85));
+            o.w = (o.toBeat - raw.beat) * ppb;
+            break;
+        case 'boss':
+            o.implemented = false;
+            o.bars = Math.max(1, Number(raw.bars) || 8);
+            o.hp = Math.max(1, Number(raw.hp) || 12);
+            o.w = (o.bars || 8) * ppb; o.h = unit * 4;
+            break;
+        case 'weather':
+            o.implemented = false;
+            o.kind = raw.kind || 'rain';
+            o.w = unit * 2; o.h = unit * 4;
             break;
         default: o.implemented = false; console.warn('[Level] неизвестный тип:', raw.type);
     }
@@ -3160,9 +3190,12 @@ function update(dt) {
     updateBoss(beat);
     updateVoiceNotes(beat); // #18: голосовые комменты по таймкоду
 
-    // #13: звуковой telegraph при входе в слепую зону
-    if (currentLevelData.blindZones && currentLevelData.blindZones.length) {
-        const active = currentLevelData.blindZones.find(z => beat >= z.beat && beat <= z.toBeat);
+    // #13/F: звуковой telegraph при входе в слепую зону.
+    // Единый источник — объекты типа blindZone; старый массив blindZones — fallback.
+    const blindObjects = (currentLevelData.objects || []).filter(o => o.type === 'blindZone');
+    const blindList = blindObjects.length ? blindObjects : (currentLevelData.blindZones || []);
+    if (blindList.length) {
+        const active = blindList.find(z => beat >= z.beat && beat <= z.toBeat);
         if (active && lastBlindZone !== active) {
             music.pulseLayer('hihat', 8);
             lastBlindZone = active;
