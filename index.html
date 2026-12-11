@@ -598,9 +598,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 <script>
 'use strict';
 
-// ============================================================
-//  MusicEngine — процедурная музыка и SFX (без внешних файлов)
-// ============================================================
 class MusicEngine {
     constructor() {
         this.ctx = null; this.master = null; this.comp = null;
@@ -614,7 +611,6 @@ class MusicEngine {
         this.externalSource = null;   // текущий BufferSource
         this.usingExternal = false;   // флаг: играет mp3 или процедурка
         this.activeMusicUrl = null;   // G2: какой URL сработал
-        // F1: слои процедурной музыки (GainNode на master)
         this.layerGain = null;
         this.layerBase = { kick: 1, snare: 1, hihat: 1, bass: 1, lead: 1 };
         this.layerTimer = {};         // имя -> {untilBeat, target}
@@ -632,7 +628,6 @@ class MusicEngine {
         this.master.connect(this.comp);
         this.comp.connect(this.analyser);
         this.analyser.connect(this.ctx.destination);
-        // Слои идут PARALLEL в master (не через comp, чтобы не дублировать компрессию)
         if (!this.layerGain) {
             this.layerGain = {};
             for (const k of Object.keys(this.layerBase)) {
@@ -649,7 +644,6 @@ class MusicEngine {
     }
     setBPM(bpm) { this.bpm = bpm; this.beatTime = 60 / bpm; }
     setVolume(v) { if (this.master) this.master.gain.value = Math.max(0, Math.min(1, v)); }
-    // #14: peaks: [min,max] на колонку, 50 колонок/сек, кэш в CONFIG.musicPeaks
     buildPeaks(buffer) {
         const ch = buffer.getChannelData(0), sr = buffer.sampleRate;
         const col = Math.max(1, Math.floor(sr * 0.02));
@@ -662,7 +656,6 @@ class MusicEngine {
         }
         return out;
     }
-    // Синтетические peaks из BPM-паттерна, если mp3 без данных
     synthPeaks(bars = 64) {
         const out = new Float32Array(bars * 4 * 50 * 2);
         for (let i = 0; i < bars * 4; i++) {
@@ -675,7 +668,6 @@ class MusicEngine {
         }
         return out;
     }
-    // #16: per-layer gain + mute + применение musicConfig из уровня
     setLayerGain(name, v) {
         v = Math.max(0, Math.min(1, Number(v) || 0));
         this.layerBase[name] = v;
@@ -710,7 +702,6 @@ class MusicEngine {
     async loadExternal(url) {
         if (!url) { this.usingExternal = false; return false; }
         this.init();
-        // Audit fix G: таймаут ~3 с на URL, чтобы цепочка не висла на 15–20 с
         const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
         try {
@@ -719,7 +710,6 @@ class MusicEngine {
             const buf = await res.arrayBuffer();
             this.externalBuffer = await this.ctx.decodeAudioData(buf);
             this.usingExternal = true;
-            // #14: предвычисленные peaks для таймлайна (1 колонка на ~0.02 с)
             if (!CONFIG.musicPeaks) CONFIG.musicPeaks = this.buildPeaks(this.externalBuffer);
             console.log('[Music] mp3 загружен:', this.externalBuffer.duration.toFixed(2) + 's');
             return true;
@@ -733,8 +723,6 @@ class MusicEngine {
         }
     }
 
-    // G2: пробуем источники по очереди, пока один не даст декодируемый mp3.
-    // Возвращает { ok, url, tried } — индикатору показываем, кто именно сработал.
     async loadExternalChain(urls) {
         this.externalBuffer = null;
         this.usingExternal = false;
@@ -757,7 +745,6 @@ class MusicEngine {
         this.init();
         if (when === null) when = this.ctx.currentTime + 0.1;
         if (when < this.ctx.currentTime) when = this.ctx.currentTime + 0.05;
-        // F2: фаза детектора — сдвигаем сетку битов относительно mp3
         if (this.externalBuffer && CONFIG && CONFIG.offsetSec) when += CONFIG.offsetSec;
 
         // --- Внешний mp3 ---
@@ -777,7 +764,6 @@ class MusicEngine {
             return this.startTime;
         }
 
-        // --- Процедурная музыка (как было) ---
         this.startTime = when - fromBeat * this.beatTime;
         const eighthFloat = (when - this.startTime) / (this.beatTime / 2);
         this.currentEighth = Math.ceil(eighthFloat - 1e-6);
@@ -803,7 +789,6 @@ class MusicEngine {
         return (this.ctx.currentTime - this.startTime) * this.bpm / 60;
     }
 
-    // ---- F1: реактивные слои (квантование к биту + плавный fade) ----
     setLayer(name, target = 1, atBeat = null, fadeBeats = 0.25) {
         if (!this.layerGain || !(name in this.layerGain)) return;
         target = Math.max(0, Math.min(1, target));
@@ -845,7 +830,6 @@ class MusicEngine {
         if (!this.ctx) return;
         try {
             const t = this.ctx.currentTime;
-            // диссонансный аккорд (тритон), не ломает счётчик битов
             [110, 155.56, 233.08].forEach((f, i) => {
                 const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
                 const g = this.ctx.createGain();
@@ -857,7 +841,6 @@ class MusicEngine {
         } catch(e) {}
     }
 
-    // ---- F3: интенсивность по частотам (сглаженная, один раз за кадр) ----
     getIntensity() {
         const out = { bass: 0, mid: 0, high: 0, beatPulse: 0 };
         if (!this.analyser || !this.freqData) return out;
@@ -870,7 +853,6 @@ class MusicEngine {
             for (let i = from; i <= to; i++) { sum += this.freqData[i]; n++; }
             return n ? (sum / n) / 255 : 0;
         };
-        // бегущий максимум с медленным затуханием (нормализация тихих треков)
         this.runningMax = this.runningMax || { bass: 0.05, mid: 0.05, high: 0.05 };
         const raw = { bass: band(20, 160), mid: band(160, 2000), high: band(2000, 8000) };
         for (const k of Object.keys(raw)) {
@@ -881,7 +863,6 @@ class MusicEngine {
             this.intensity[k] = prev + (norm - prev) * 0.15;
             out[k] = this.intensity[k];
         }
-        // pulse на целый бит, затухание ~0.15 с
         if (this.isPlaying) {
             const bf = this.getBeatFloat();
             const whole = Math.floor(bf);
@@ -894,7 +875,6 @@ class MusicEngine {
         return out;
     }
 
-    // ---- F2: авто-BPM детектор (OfflineAudioContext, без Web Worker) ----
     detectBPM(buffer) {
         if (!buffer || !buffer.length) return Promise.resolve({ bpm: 128, offsetSec: 0, confidence: 0 });
         const dur = Math.min(buffer.duration, 90);
@@ -913,14 +893,12 @@ class MusicEngine {
             }
             if (energy.length < 8) return { bpm: 128, offsetSec: 0, confidence: 0 };
             const mean = energy.reduce((a, b) => a + b, 0) / energy.length;
-            // onset = локальный максимум выше среднего
             const onsets = [];
             const hopSec = hop / sr;
             for (let i = 1; i < energy.length - 1; i++) {
                 if (energy[i] > mean * 1.3 && energy[i] >= energy[i - 1] && energy[i] > energy[i + 1]) onsets.push(i * hopSec);
             }
             if (onsets.length < 4) return { bpm: 128, offsetSec: 0, confidence: 0 };
-            // гистограмма inter-onset интервалов → автокорреляция по 60..200 BPM
             const hist = new Float32Array(141);
             for (let i = 1; i < onsets.length; i++) {
                 let gap = onsets[i] - onsets[i - 1];
@@ -939,7 +917,6 @@ class MusicEngine {
             }
             const total = onsets.length - 1;
             const confidence = Math.min(1, bestScore / (total * 0.8 + 0.001));
-            // фаза: первый сильный onset, приведённый к сетке best BPM
             const beatLen = 60 / best;
             const phase = ((onsets[0] % beatLen) + beatLen) % beatLen;
             const offsetSec = phase > beatLen / 2 ? phase - beatLen : phase;
@@ -1052,7 +1029,6 @@ class MusicEngine {
                     o.connect(g).connect(this.master); o.start(ts); o.stop(ts + 0.15);
                 });
             } else if (type === 'coin') {
-                // Audit fix A: короткий «дзынь» для CHIP-разрушения и монет
                 [880, 1320].forEach((f, i) => {
                     const o = this.ctx.createOscillator(); o.type = 'triangle';
                     o.frequency.value = f;
@@ -1064,7 +1040,6 @@ class MusicEngine {
                     o.connect(g).connect(this.master); o.start(ts); o.stop(ts + 0.14);
                 });
             } else if (type === 'relic') {
-                // G4: восходящее арпеджио — каждый следующий сбор звучит выше
                 const step = ((Number(arg) || 0) % RELIC_SCALE.length);
                 const base = RELIC_SCALE[step];
                 [1, 1.5, 2].forEach((mul, i) => {
@@ -1079,7 +1054,6 @@ class MusicEngine {
                     o.connect(g).connect(this.master); o.start(ts); o.stop(ts + 0.3);
                 });
             } else if (type === 'artifact') {
-                // D2: арпеджио сбора из SKIN RUSH — [523, 659, 784, 1047], sine, шаг 0.08
                 [523, 659, 784, 1047].forEach((f, i) => {
                     const o = this.ctx.createOscillator(); o.type = 'sine';
                     o.frequency.value = f;
@@ -1095,9 +1069,7 @@ class MusicEngine {
     }
 }
 
-// ============================================================
 //  DOM / state
-// ============================================================
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const startBtn = document.getElementById('start-btn');
@@ -1109,8 +1081,6 @@ function setPauseIcon(playing) {
     pauseBtn.title = playing ? 'Продолжить (Esc)' : 'Пауза / Продолжить (Esc)';
 }
 const settingsBtn = document.getElementById('settings-btn');
-// Единый helpers для кнопок с иконкой: сохраняет SVG, меняет только подпись.
-// Иконка каталога: SVG по id или стильная буква (D/J/S/H/F).
 function iconMarkup(ico) {
     if (!ico) return '';
     if (ico.startsWith('t-')) return `<span class="letter-ico">${ico.slice(2)}</span>`;
@@ -1158,7 +1128,6 @@ const modeEl = document.getElementById('mode');
 const difficultyEl = document.getElementById('difficulty'); // J1
 const beatIndicator = document.getElementById('beat-indicator');
 const practiceToggle = document.getElementById('practice-toggle');
-// HUD toggle (слева) — показывать/скрывать сводку
 const hudToggle = document.getElementById('hud-toggle');
 const uiEl = document.getElementById('ui');
 // K5: настройки камеры
@@ -1229,18 +1198,19 @@ const CONFIG = {
     BPM: 128, pixelsPerBeat: 200,
     gravity: 2400, jumpImpulse: 780,
     groundHeight: 100, playerSize: 44,
+    worldBlocksHigh: 14,        // 14 блоков ≈ 616 px (вмещает все текущие уровни, y ≤ 300)
+    blockUnit: 44,              // размер блока (.unit в редакторе)
+    camYDeadZone: 0.2,          // мёртвая зона вертикальной камеры (±20% видимой высоты)
+    camYLerp: 8,                // скорость следования камеры (аналог cameraX)
     miniScale: 0.6, // G7: mini-size портал — множитель хитбокса
     shipThrustUp: 2600, shipThrustDown: 1800, shipMaxV: 650,
     ballImpulse: 400,
-    // P0: новые режимы (по физике OpenGD / RobTop)
     ufoImpulse: 620,          // UFO: фиксированный импульс вверх по тапу
     robotJump: 700,           // robot: базовый прыжок (увеличивается при удержании)
     robotHoldBonus: 420,      // robot: доп. высота за полное удержание
     robotHoldTime: 0.22,      // robot: время до максимальной высоты (с)
     spiderHoldTime: 0.0,      // spider: мгновенный телепорт (без дуги)
 
-    // G2: цепочка источников mp3 (первый рабочий побеждает).
-    // Пробуем по очереди, как web-dashers tryHost — при падении узла/квоты есть запасной.
     musicUrls: [
         'https://cdn.jsdelivr.net/gh/Arsi3000/Kubil@41f9cc8950e210cc34a5b5ca2dccbdc9e79c4565/%20music.mp3',
         'https://cdn.jsdelivr.net/gh/Arsi3000/Kubil@main/music.mp3',
@@ -1250,7 +1220,6 @@ const CONFIG = {
 };
 CONFIG.speed = CONFIG.pixelsPerBeat * CONFIG.BPM / 60;
 
-// ---- G4: Neon Data Relics (цифровые реликвии, без оружия) ----
 const RELICS = [
     { key: 'chip',  name: 'ЧИП',       ico: 'i-chip', color: '#22d3ee' },
     { key: 'key',   name: 'КЛЮЧ',      ico: 'i-key',  color: '#a78bfa' },
@@ -1258,10 +1227,8 @@ const RELICS = [
     { key: 'cell',  name: 'ЯЧЕЙКА',    ico: 'i-bolt',  color: '#4ade80' },
     { key: 'sign',  name: 'СИГНАТУРА', ico: 'i-flag',  color: '#fbbf24' },
 ];
-// H3: буквенные блоки — высота (в юнитах) и цвет по букве
 const BLOCK_LETTERS = { D: 1, J: 2, S: 3, H: 4, F: 5 };
 const BLOCK_LETTER_COLORS = { D:'#60a5fa', J:'#a78bfa', S:'#34d399', H:'#fbbf24', F:'#f472b6' };
-// J1: шкала сложности Geometry Dash (звёзды 1–10)
 const DIFFICULTY_SCALE = [
     { key:'easy',      name:'Easy',          stars:1 },
     { key:'normal',    name:'Normal',        stars:2 },
@@ -1278,7 +1245,6 @@ function difficultyInfo(key) {
     return DIFFICULTY_SCALE.find(d => d.key === key) || DIFFICULTY_SCALE[0];
 }
 const RELIC_SCALE = [523.25, 659.25, 783.99, 987.77, 1174.66]; // C5 E5 G5 B5 D6
-// D2: артефакты-скины из SKIN RUSH (вместо монет). id = 1..8.
 const ARTIFACTS = [
     { id: 1, name: 'AWP',        icon: 'A', color: '#00ff00' },
     { id: 2, name: 'AK-47',      icon: 'K', color: '#ff6600' },
@@ -1293,14 +1259,12 @@ function artifactInfo(id) {
     const n = ((Number(id) || 1) - 1) % ARTIFACTS.length;
     return ARTIFACTS[(n + ARTIFACTS.length) % ARTIFACTS.length];
 }
-// D2: артефакт объекта = явное поле artId, иначе детерминированный uid → 1..8
 function objectArtifact(obj) {
     return artifactInfo(obj && obj.artId ? obj.artId : (((obj && obj.id) || 1) - 1) % ARTIFACTS.length + 1);
 }
 function relicInfo(r) {
     return RELICS[((Number(r) || 0) % RELICS.length + RELICS.length) % RELICS.length];
 }
-// ---- #9: абилки реликвий (счётчики зарядов, без оружия) ----
 const buffBar = document.getElementById('buff-bar');
 const BUFF_KEYS = RELICS.map(r => r.key);
 let buffFlashUntil = {};
@@ -1339,7 +1303,6 @@ const collectedSecrets = new Set(); // #11: собранные секреты з
 music.setBPM(CONFIG.BPM);
 bpmEl.textContent = CONFIG.BPM;
 
-// ---- F4: ритм-комбо (окна точности + debounce по биту) ----
 let rhythmCombo = 0, rhythmScore = 0, lastScoredBeat = -1;
 const rhythmComboEl = document.getElementById('rhythm-combo');
 const rhythmMultEl = document.getElementById('rhythm-mult');
@@ -1372,7 +1335,6 @@ function flashRhythm(text, color) {
     rhythmFlashUntil = (music.ctx ? music.ctx.currentTime : 0) + 0.4;
 }
 
-// ---- F5: ghost-реплей ----
 const GHOST_STEP = 0.25; // бита
 let ghostRecording = [];   // [b, y, mode, dead]
 let ghostNextBeat = 0;
@@ -1394,12 +1356,9 @@ function loadGhost() {
 }
 function saveGhost() {
     if (!ghostRecording.length) return;
-    // Audit fix B: не перезаписываем призрака худшим забегом.
-    // ghostRecording — плоский массив [beat, y, modeIdx, flag, ...], последний beat = length-4.
     const lastBeat = ghostRecording[ghostRecording.length - 4];
     if (ghostData && ghostData.frames && ghostData.frames.length) {
         const savedLast = ghostData.frames[ghostData.frames.length - 1][0];
-        // BUG-013 fix: при равном бите сохраняем свежий забег (иначе теряем улучшение)
         if (lastBeat < savedLast) return;
     }
     try {
@@ -1432,16 +1391,12 @@ function ghostPoseAt(b) {
     return { y: a[1] + (c[1] - a[1]) * t, mode: a[2], dead: a[3] };
 }
 
-// ---- #7: Эхо смертей ----
-// Марки живут до победы / ручного рестарта / смены уровня.
-// reason: spike → красный, fall → синий, block → оранжевый.
 const DEATH_MARK_MAX = 40;
 let deathMarks = [];
 function addDeathMark(reason) {
     const beat = music.getBeatFloat();
     if (music.ctx && !isNaN(music.ctx.currentTime)) {
         const last = deathMarks[deathMarks.length - 1];
-        // Смерть на том же бите иcause — увеличиваем счётчик, не дублируем
         if (last && Math.abs(last.beat - beat) < 0.05 && last.reason === reason) {
             last.n = (last.n || 1) + 1;
             return;
@@ -1470,15 +1425,12 @@ function drawDeathMarks(groundY, camX) {
     ctx.restore();
 }
 
-// ---- Финиш уровня: мягкий оверлей с предложением повысить сложность ----
-// stars — 1..5 по числу попыток (чем меньше попыток, тем больше звёзд).
 function showFinishOverlay() {
     if (!finishOverlay) return;
     if (finishAttemptsEl) finishAttemptsEl.textContent = attempts;
     const stars = Math.max(1, 5 - Math.max(0, attempts - 1));
     if (finishStarsEl) finishStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
     finishOverlay.classList.add('show');
-    // Фокус на главном действии — повысить уровень
     if (finishNextBtn) finishNextBtn.focus();
 }
 function hideFinishOverlay() {
@@ -1856,10 +1808,53 @@ let currentLevelData = JSON.parse(JSON.stringify(LEVEL_DATA));
 
 let uidCounter = 0;
 function normalizeObject(raw) {
-    const ppb = CONFIG.pixelsPerBeat, unit = 44;
-    const o = { uid: ++uidCounter, type: raw.type, beat: raw.beat, x: raw.beat * ppb, y: raw.y || 0, w: unit, h: unit, implemented: true };
+    const ppb = CONFIG.pixelsPerBeat, unit = CONFIG.blockUnit;
+    // v (блоки снизу) имеет приоритет над y; старые уровни с y в px не ломаются.
+    const yPx = (raw.v !== undefined && raw.v !== null)
+        ? Number(raw.v) * unit
+        : (Number(raw.y) || 0);
+    const o = { uid: ++uidCounter, type: raw.type, beat: raw.beat, x: raw.beat * ppb, y: yPx, w: unit, h: unit, implemented: true };
     switch (raw.type) {
-        case 'spike': o.flip = !!raw.flip; break;
+        case 'spike': case 'spike_chain': o.flip = !!raw.flip; break;
+        case 'saw': { // D2: пила — круговая коллизия, радиус r блоков
+            o.radius = unit * (Number(raw.r) || 1);
+            o.w = unit * 2 * (Number(raw.r) || 1); o.h = o.w;
+            o.rotSpeed = Number(raw.rotSpeed) || 2;
+            o.rot = 0; break;
+        }
+        // Этап A3: пол и потолок как материальные объекты уровня.
+        // По X — от fromBeat до toBeat; по Y — полоса height блоков снизу/сверху.
+        case 'floor':
+        case 'ceiling': {
+            o.implemented = true;
+            const fb = Number(raw.fromBeat !== undefined ? raw.fromBeat : raw.beat);
+            const tb = Number(raw.toBeat !== undefined ? raw.toBeat : fb + 1);
+            o.beat = fb;
+            o.fromBeat = fb; o.toBeat = Math.max(tb, fb + 0.25);
+            o.x = fb * ppb;
+            o.w = (o.toBeat - fb) * ppb;
+            const rows = Math.max(1, Number(raw.height) || 1);
+            o.rows = rows;
+            o.h = unit * rows;
+            // Пол: y=0..h. Потолок: y=worldPx-h..worldPx.
+            o.y = raw.type === 'floor' ? 0 : worldPx() - o.h;
+            break;
+        }
+        case 'platform': case 'platform_half': case 'platform_oneway': {
+            o.implemented = true;
+            o.w = unit * (Number(raw.w) || (raw.type === 'platform_half' ? 0.5 : 1));
+            o.h = unit * (raw.type === 'platform_oneway' ? 0.25 : 0.5);
+            o.oneway = raw.type === 'platform_oneway';
+            break;
+        }
+        case 'ring': { // C1: кольцо телепорта, радиус 0.9 блока
+            o.radius = unit * 0.9;
+            o.w = unit * 1.8; o.h = unit * 1.8;
+            o.id = Number(raw.id) || 0;
+            o.toId = Number(raw.toId) || 0;
+            o._cooldownUntil = 0;
+            break;
+        }
         case 'block': // H3: буквенные блоки D/J/S/H/F
             o.h = unit * (raw.height || 1);
             if (raw.letter) { o.letter = raw.letter; o.h = unit * (BLOCK_LETTERS[raw.letter] || 1); }
@@ -1930,6 +1925,17 @@ function normalizeObject(raw) {
 function buildLevel(data) {
     clearDeathMarks(); // #7: смена уровня — полная очистка
     const objects = (data.objects || []).map(normalizeObject);
+    // D3: декоративный слой — фон/колонны/передний план. Не материальный, проходимость не меняет.
+    const maxBeat = Math.floor(objects.length ? Math.max(...objects.map(o => o.beat)) + 8 : 96);
+    const deco = [];
+    for (let b = 1; b < maxBeat; b += 2) {
+        deco.push(normalizeObject({ type:'deco_block', beat:b, v: 10 + (b % 3), w: 2, h: 1, z: -2 }));
+        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.5, v: (b % 4), w: 1, h: 2, z: 8 }));
+        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.25, v: 7 + (b % 3), w: 1, h: 1, z: -1 }));
+        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.75, v: 2 + (b % 3), w: 1, h: 1, z: 6 }));
+        if (b % 4 === 0) deco.push(normalizeObject({ type:'deco_block', beat:b, v: 5 + (b % 2), w: 1, h: 3, z: -1 }));
+    }
+    objects.push(...deco);
     const lastX = objects.length ? Math.max(...objects.map(o => o.x + o.w)) : 0;
     return { objects, length: lastX + 400 };
 }
@@ -2014,11 +2020,19 @@ let player = {
     snakeTrail: [], // Skin Rush ship: сегменты «змеи» за ракетой
     // P0: состояние новых режимов
     holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
+    coyoteUntil: 0, // Этап B2: «coyote time» — прыжок сразу после схода с полки.
 };
 let cameraX = -window.innerWidth * 0.3;
+// Этап A2: вертикальная камера (аналог cameraX). Declared here, used in 07-render.
+let cameraY = 0;
+const worldPx = () => CONFIG.worldBlocksHigh * CONFIG.blockUnit;
+const visiblePx = () => window.innerHeight - CONFIG.groundHeight;
+const worldScale = () => Math.min(1, visiblePx() / worldPx());
 
 function getCeilingHeight() {
-    return (window.innerHeight - CONFIG.groundHeight) * 0.85;
+    // Было: (window.innerHeight - CONFIG.groundHeight) * 0.85 — потолокDependent от окна.
+    // Стало: фиксированная сетка блоков, одинаковая на телефоне и мониторе.
+    return worldPx();
 }
 function updateGravityIndicator() {
     gravityIndicatorEl.classList.toggle('flipped', player.gravityDir <= -0.5);
@@ -2176,6 +2190,7 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     player.visualRotation = 0;
     screenShake = 0;
     cameraX = player.x - window.innerWidth * 0.3;
+    cameraY = 0; // Этап A2: сброс вертикальной камеры на рестарте
     collectedCoins.clear(); collectedOrbs.clear();
     coinsCollected = 0; coinsEl.textContent = '0';
     relicCombo = 0;
@@ -2213,16 +2228,12 @@ window.addEventListener('resize', resize);
 resize();
 updateModeIndicator('cube');
 
-// ============================================================
-//  Start / Pause / Resume
-// ============================================================
 function startRun(fromBeat = 0) {
     const offsetSec = (parseFloat(offsetInput.value) || 0) / 1000;
     const when = music.ctx.currentTime + LEAD_IN;
     const musicStart = music.start(fromBeat, when);
     startTime = musicStart + offsetSec;
     resetSpeedState(); // P0: сброс speed-сегментов на каждом забеге
-    // При рестарте с чекпоинта сразу применяем скорость, которая была на этом бите
     if (fromBeat > 0) {
         const spd = speedAtBeat(fromBeat);
         if (spd !== 1) {
@@ -2232,7 +2243,6 @@ function startRun(fromBeat = 0) {
     }
     isRunning = true;
     paused = false;
-    // F1/F4/F5: сброс слоёв, ритм-комбо и старт записи реплея
     music.resetLayers();
     if (!resuming) {
         resetRhythm();
@@ -2254,8 +2264,6 @@ function pauseGame() {
     if (pauseActions) pauseActions.classList.add('show');
     setPauseIcon(true);
 }
-// Правильная пауза: по кнопке/Esc — ставит на паузу и снимает её,
-// не конфликтуя с оверлеем «Начать» и редактором.
 function togglePause() {
     if (!player.alive || !isRunning && !paused) return;
     if (paused) resumeFromPause();
@@ -2267,7 +2275,6 @@ async function resumeFromPause() {
     if (pauseActions) pauseActions.classList.remove('show');
     setPauseIcon(false);
     player.holding = false;
-    // Audit fix F: сбрасываем курсор записи призрака, иначе возобновлённый забег не пишется
     ghostNextBeat = Math.floor(music.getBeatFloat() / GHOST_STEP) * GHOST_STEP;
     await music.resume();
     const fromBeat = pausedElapsed * CONFIG.BPM / 60;
@@ -2276,10 +2283,7 @@ async function resumeFromPause() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
-// ============================================================
 //  Input
-// ============================================================
-// Новые механики: орб активируется только по тапу рядом с ним
 function tryActivateOrb() {
     const px = player.x, py = player.y, pw = player.w, ph = player.h;
     for (const obj of level) {
@@ -2287,7 +2291,6 @@ function tryActivateOrb() {
         if (collectedOrbs.has(obj.uid)) continue;
         const overlapX = (px + pw) > obj.x && px < (obj.x + obj.w);
         const overlapY = py < (obj.y + obj.h) && (py + ph) > obj.y;
-        // Немного расширяем окно по X, чтобы тап рядом с орбом работал
         if (!overlapX || !overlapY) continue;
         collectedOrbs.add(obj.uid);
         if (obj.color === 'yellow') {
@@ -2299,16 +2302,13 @@ function tryActivateOrb() {
         } else if (obj.color === 'blue') {
             flipGravity();
         } else if (obj.color === 'dash') {
-            // H2: dash-орб — импульс вперёд по скорости (без изменения X-детерминизма)
             player.vy = CONFIG.jumpImpulse * 0.5;
             player.grounded = false;
             speedState.mul = Math.min(1.849, speedState.mul * 1.15);
         } else if (obj.color === 'black') {
-            // H2: чёрный орб — инверсия гравитации + слабый буст
             flipGravity();
             player.vy = CONFIG.jumpImpulse * 0.6 * player.gravityDir;
         } else if (obj.color === 'spider') {
-            // H2: spider-орб — мгновенный переход на противоположную поверхность
             const gyS = window.innerHeight - CONFIG.groundHeight;
             player.y = player.gravityDir > 0 ? gyS - player.h : 0;
             flipGravity();
@@ -2337,7 +2337,6 @@ function onAction(type) {
             player.rotation += Math.PI / 2;
             if (tutorialShown) hideTutorial(); // K2: игрок сделал прыжок — подсказка не нужна
             music.sfx('jump');
-            // F4: попадание в бит + F1: реактивный hi-hat
             scoreRhythm();
             music.pulseLayer('hihat', 2);
             for (let i = 0; i < 10; i++) spawnP(player.x - cameraX, gy - 0, rand(-100, 100), rand(-150, -40), '#0ff', rand(0.3, 0.6), rand(2, 4));
@@ -2356,7 +2355,6 @@ function onAction(type) {
             for (let i = 0; i < 8; i++) spawnP(player.x - cameraX, gy - player.y - player.h / 2, rand(-80, 80), rand(-80, 80), '#ff0', rand(0.3, 0.5), rand(2, 4));
         }
     } else if (player.mode === 'ufo') {
-        // UFO: тап в воздухе = фиксированный импульс вверх (как Flappy Bird)
         if (type === 'down') {
             player.vy = CONFIG.ufoImpulse * player.gravityDir;
             player.grounded = false;
@@ -2366,7 +2364,6 @@ function onAction(type) {
             for (let i = 0; i < 6; i++) spawnP(player.x - cameraX, gy - player.y - player.h / 2, rand(-60, 60), rand(-40, 40), '#f80', rand(0.25, 0.45), rand(2, 3));
         }
     } else if (player.mode === 'robot') {
-        // Robot: короткий тап = низкий прыжок, удержание = выше
         if (type === 'down' && player.grounded) {
             player.holdStart = music.ctx.currentTime;
             player.vy = CONFIG.robotJump * player.gravityDir;
@@ -2377,7 +2374,6 @@ function onAction(type) {
             music.pulseLayer('hihat', 2);
         }
     } else if (player.mode === 'spider') {
-        // Spider: мгновенный телепорт на противоположную поверхность
         if (type === 'down' && !player.spiderLock) {
             const now = music.ctx ? music.ctx.currentTime : 0;
             if (now - player.spiderLock > 0.05) {
@@ -2400,7 +2396,6 @@ function onAction(type) {
             }
         }
     } else if (player.mode === 'wave' || player.mode === 'swing') {
-        // Wave/Swing: удержание меняет направление, скорость постоянна
         player.holding = (type === 'down');
     }
 }
@@ -2411,7 +2406,6 @@ canvas.addEventListener('pointerup',   (e) => { e.preventDefault(); onEditorPoin
 canvas.addEventListener('pointercancel', (e) => { e.preventDefault(); onEditorPointerUp(e); onAction('up'); });
 
 window.addEventListener('keydown', (e) => {
-    // BUG-002 fix: не прыгаем, когда фокус в поле ввода
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
@@ -2425,14 +2419,11 @@ window.addEventListener('keyup', (e) => {
     onAction('up');
 });
 
-// G1: переключатель practice
 practiceToggle.addEventListener('change', () => {
     practiceMode = practiceToggle.checked;
-    // BUG-003 fix: новая practice-сессия — счётчик смертей с нуля
     deathsInPractice = 0;
     updatePracticeUI();
 });
-// Скины: выбор стиля куба/ракеты (косметика, не часть уровня)
 const SKINS = ['cyber', 'dragon', 'racer'];
 let playerSkin = 'cyber';
 try {
@@ -2448,7 +2439,6 @@ if (skinSel) {
         }
     });
 }
-// G1: клавиша R — ручной рестарт с последнего чекпоинта (только в practice)
 window.addEventListener('keydown', (e) => {
     if (testingFromEditor && e.code === 'KeyR') { e.preventDefault(); returnToEditor2(); return; }
     if (testingFromEditor && e.code === 'Escape') { e.preventDefault(); returnToEditor2(); return; }
@@ -2471,7 +2461,6 @@ startBtn.addEventListener('click', async () => {
     respawnBeat = 0;
     respawnSnapshot = null;
     updatePracticeUI();
-    // Audit fix E: маркеры смерти не должны пережить предыдущую сессию
     clearDeathMarks();
     attempts++;
     attemptsEl.textContent = attempts;
@@ -2480,14 +2469,11 @@ startBtn.addEventListener('click', async () => {
     startBtn.style.display = 'none';
     if (pauseActions) pauseActions.classList.remove('show');
     await music.resume();
-    // G2: пробуем цепочку источников; если все не сработали — процедурка
     const chain = await music.loadExternalChain(CONFIG.musicUrls);
     updateMusicStatus(music.usingExternal, chain);
     startRun(0);
 });
-// Новая панель управления
 if (pauseBtn) pauseBtn.addEventListener('click', () => { togglePause(); });
-// HUD слева: вкл/выкл по чекбоксу в настройках (сохраняется в localStorage)
 if (hudToggle) {
     try { hudToggle.checked = localStorage.getItem('gd_hud_visible') !== '0'; } catch(e){}
     const applyHud = () => { if (uiEl) uiEl.classList.toggle('hidden', !hudToggle.checked); };
@@ -2502,7 +2488,6 @@ if (settingsBtn) settingsBtn.addEventListener('click', () => {
     document.body.classList.toggle('settings-open', open);
     setButtonContent(settingsBtn, open ? 'i-x' : 'i-settings', open ? 'Закрыть' : 'Настройки');
     settingsBtn.style.borderColor = open ? '#60a5fa' : '';
-    // При открытии настроек игра тоже встаёт на паузу
     if (open && !paused && isRunning) pauseGame();
 });
 if (pauseResumeBtn) pauseResumeBtn.addEventListener('click', () => { resumeFromPause(); });
@@ -2519,7 +2504,6 @@ if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', () => {
     startRun(0);
 });
 
-// ==== Финиш уровня: действия оверлея ====
 function finishRestart() {
     hideFinishOverlay();
     finishPending = false;
@@ -2537,8 +2521,6 @@ function finishRestart() {
 function finishNextLevel() {
     hideFinishOverlay();
     finishPending = false;
-    // Повышаем сложность на одну ступень по шкале GD и сохраняем уровень.
-    // Текущее значение берём из селектора/уровня; по умолчанию easy.
     const order = DIFFICULTY_SCALE.map(d => d.key);
     const source = (difficultySel && difficultySel.value) || currentLevelData.difficulty || 'easy';
     const cur = order.indexOf(source);
@@ -2555,7 +2537,6 @@ function finishNextLevel() {
 if (finishReplayBtn) finishReplayBtn.addEventListener('click', finishRestart);
 if (finishNextBtn) finishNextBtn.addEventListener('click', finishNextLevel);
 if (finishContinueBtn) finishContinueBtn.addEventListener('click', () => {
-    // Продолжить: просто закрыть оверлей, оставив поле доступным для осмотра
     hideFinishOverlay();
     if (typeof showStatus === 'function') showStatus('Финиш · осмотрите уровень');
 });
@@ -2592,6 +2573,7 @@ function applySlopes(dt) {
             player.y = slopeHeight;
             if (player.vy < 0) player.vy = 0;
             player.grounded = true;
+            dustAt(player.x + player.w/2, player.y);
         }
     }
 }
@@ -2649,13 +2631,15 @@ function updatePlayerPhysics(dt) {
         } else player.grounded = false;
         // куб поворачивается на 90° при каждом прыжке
         if (player.grounded) player.rotation = Math.round(player.rotation / (Math.PI / 2)) * (Math.PI / 2);
-        // «Кузнечик»: при удержании куб прыгает сразу после приземления.
-        // Чётные прыжки серии (2-й, 4-й…) — на 15% выше и, значит, дальше.
-        if (player.grounded && player.holding) {
+        const nowT = music.ctx.currentTime;
+        if (player.grounded) player.coyoteUntil = nowT + 0.1;
+        const canHop = player.grounded || (nowT < player.coyoteUntil && player.vy <= 0);
+        if (canHop && player.holding) {
             player.comboJumps = (player.comboJumps || 0) + 1;
             const mul = player.comboJumps % 2 === 0 ? 1.15 : 1;
             player.vy = CONFIG.jumpImpulse * mul * player.gravityDir;
             player.grounded = false;
+            player.coyoteUntil = 0;
             player.rotation += Math.PI / 2;
             music.sfx('jump');
         }
@@ -2789,7 +2773,31 @@ function checkCollisions(dt) {
         if (!overlapX || !overlapY) continue;
 
         if (obj.type === 'orb' || obj.type === 'pad') continue; // активируются отдельно, не убивают
-        if (obj.type === 'spike' || obj.type === 'spike_small') { die('spike'); return; }
+        if (obj.type === 'spike' || obj.type === 'spike_small' || obj.type === 'spike_chain') { die('spike'); return; }
+        if (obj.type === 'saw') {
+            const scx = obj.x + obj.w/2, scy = obj.y + obj.h/2;
+            const ppx = px + pw/2, ppy = py + ph/2;
+            const ddx = ppx - scx, ddy = ppy - scy;
+            if (ddx*ddx + ddy*ddy < (obj.radius + Math.min(pw,ph)/2)*(obj.radius + Math.min(pw,ph)/2)) { die('saw'); return; }
+            continue;
+        }
+        if (obj.type === 'floor' || obj.type === 'ceiling') {
+            const top = obj.y + obj.h;
+            const prevBottom = py - player.vy * dt;
+            if (obj.type === 'floor' && player.vy < 0 && prevBottom >= top - 1) {
+                player.y = top; player.vy = 0; player.grounded = true;
+            } else if (obj.type === 'ceiling' && player.vy > 0 && prevBottom <= obj.y + 1) {
+                player.y = obj.y - ph; player.vy = 0;
+            } else { die(obj.type); return; }
+            continue;
+        }
+        if (obj.type === 'platform' || obj.type === 'platform_half' || obj.type === 'platform_oneway') {
+            const objTop = obj.y + obj.h, prevBottom = py - player.vy * dt;
+            const land = player.vy < 0 && prevBottom >= objTop - 1;
+            if (land) { player.y = objTop; player.vy = 0; player.grounded = true; player.coyoteUntil = music.ctx.currentTime + 0.1; dustAt(player.x + player.w/2, objTop); }
+            else if (!obj.oneway) { die(obj.type); return; }
+            continue;
+        }
         if (obj.type === 'block') {
             // #9: ЧИП ломает первый блок на пути (рантайм, без undo)
             if (hasBuff('chip') && useBuff('chip')) {
@@ -2853,6 +2861,35 @@ function checkCollisions(dt) {
             continue;
         }
     }
+}
+
+function checkRings() {
+    if (!player.alive || !music.ctx) return;
+    const now = music.ctx.currentTime;
+    for (const obj of level) {
+        if (obj.type !== 'ring' || !obj.id || now < (obj._cooldownUntil||0)) continue;
+        if (!obj.toId) { console.warn('[ring] у кольца id=' + obj.id + ' не задан toId'); continue; }
+        const cx = obj.x+obj.w/2, cy = obj.y+obj.h/2;
+        const dx = (player.x+player.w/2)-cx, dy = (player.y+player.h/2)-cy;
+        if (dx*dx + dy*dy > obj.radius*obj.radius) continue;
+        const exit = level.find(r => r.type==='ring' && r.id===obj.toId && r!==obj);
+        if (!exit) { console.warn('[ring] нет выхода с id=' + obj.toId); continue; }
+        const keepVy = player.vy;
+        player.y = exit.y+exit.h/2-player.h/2; player.vy = keepVy; player.grounded = false;
+        obj._cooldownUntil = exit._cooldownUntil = now + 0.3;
+        music.sfx('relic'); screenShake = Math.max(screenShake, 3);
+        explode(cx-cameraX, worldPx()-cy-cameraY, '#ffd400', 14);
+        const ex = exit.x+exit.w/2, ey = exit.y+exit.h/2;
+        explode(ex-cameraX, worldPx()-ey-cameraY, '#ff8c00', 14);
+        break;
+    }
+}
+
+let _dustUntil = 0;
+function dustAt(x, y) {
+    if (!music.ctx || music.ctx.currentTime < _dustUntil) return;
+    _dustUntil = music.ctx.currentTime + 0.08;
+    explode(x - cameraX, worldPx() - y - cameraY, '#cbd5e1', 4);
 }
 
 function die(reason = 'spike') {
@@ -3086,7 +3123,26 @@ function update(dt) {
     const targetCamX = player.x - window.innerWidth * 0.3;
     cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
 
+    // Этап A2: вертикальная камера с мёртвой зоной — не дёргается на каждом прыжке.
+    {
+        const worldH = worldPx(), visH = visiblePx();
+        if (worldH > visH) {
+            // targetY: нижняя граница видимой области в мировых координатах.
+            // Игрок (player.y) держится в中心e с мёртвой зоной ±camYDeadZone.
+            const playerCenter = player.y + player.h / 2;
+            const dz = CONFIG.camYDeadZone * visH;
+            let targetY = cameraY;
+            if (playerCenter < cameraY + dz) targetY = playerCenter - dz;
+            else if (playerCenter > cameraY + visH - dz) targetY = playerCenter - visH + dz;
+            targetY = Math.max(0, Math.min(worldH - visH, targetY));
+            cameraY += (targetY - cameraY) * Math.min(1, dt * CONFIG.camYLerp);
+        } else {
+            cameraY = 0; // мир полностью влезает — камера не нужна
+        }
+    }
+
     checkCollisions(dt);
+    checkRings();
 
     progressEl.textContent = Math.min(100, Math.floor((player.x / levelLength) * 100));
 
@@ -3140,6 +3196,9 @@ function update(dt) {
 // ============================================================
 function render() {
     const w = window.innerWidth, h = window.innerHeight;
+    // Этап A2: вертикальная камера. camY — мировой Y нижней границы видимой области.
+    // Все игровые объекты сдвигаются на +camY по экрану; фон (параллакс) — слабее.
+    const camY = (isRunning || paused) ? cameraY : 0;
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     // K5: тряска камеры (можно выключить в настройках)
@@ -3176,12 +3235,37 @@ function render() {
         const seedX = ((i * 173) % 1000) / 1000;
         const seedY = ((i * 331) % 1000) / 1000;
         const sx = ((seedX * w - cameraX * 0.08) % w + w) % w;
-        const sy = seedY * groundY * 0.8;
+        // Этап A2: параллакс по Y (фон двигается слабее игрового мира).
+        const sy = ((seedY * groundY * 0.8 + camY * 0.4) % (groundY * 0.8) + groundY * 0.8) % (groundY * 0.8);
         const a = 0.08 + 0.18 * (0.5 + 0.5 * Math.sin((music.getBeatFloat() || 0) + i));
         ctx.globalAlpha = a;
         ctx.fillRect(sx, sy, 2, 2);
     }
     ctx.globalAlpha = 1;
+
+    for (let layer = 0; layer < 3; layer++) {
+      const par = [.04,.12,.26][layer];
+      const size = [70,42,14][layer];
+      const step = size * 2.6;
+        const off = -(cameraX * par) % step;
+        ctx.fillStyle=darkenColor(accent,.72-layer*.08);
+        ctx.globalAlpha = 0.18 + layer * 0.06 + fx.bass * 0.08;
+        for (let gx = off - step; gx < w + step; gx += step) {
+            for (let gy = (layer * 37) % step - step; gy < groundY + step; gy += step) {
+                const r = (Math.sin(gx * 0.031 + gy * 0.017 + layer) * 0.5 + 0.5);
+                if (r < 0.42) continue;
+                const sz = size * (0.6 + r * 0.6);
+                ctx.fillRect(gx, gy + camY * par * 0.5, sz, sz);
+            }
+        }
+    }
+    ctx.globalAlpha = 1;
+    const glow = ctx.createRadialGradient(w/2, groundY*0.55, 0, w/2, groundY*0.55, Math.max(w, groundY)*0.7);
+    glow.addColorStop(0, accent+'18'); glow.addColorStop(1,'#0000');
+    ctx.fillStyle=glow; ctx.fillRect(0,0,w,groundY);
+    const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,Math.max(w,h)*.72);
+    vig.addColorStop(0,'#0000'); vig.addColorStop(1,'#0009');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
 
     // Неоновый пол: градиент + светящаяся кромка
     const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
@@ -3269,17 +3353,17 @@ function render() {
         }
     }
 
-    const ceilingY = groundY - getCeilingHeight();
+    const ceilingY = groundY - getCeilingHeight() + camY;
     neonLine(ctx, '#ff69b4', fx.beatPulse, 2);
     ctx.setLineDash([8, 8]);
     ctx.beginPath(); ctx.moveTo(0, ceilingY); ctx.lineTo(w, ceilingY); ctx.stroke();
     ctx.setLineDash([]);
     ctx.shadowBlur = 0;
 
-    for (const obj of sortedByZ(level)) { // G3: Z-слои сверху вниз
+    for (const obj of sortedByZCached(level)) { // G3: Z-слои сверху вниз
         const sx = obj.x - cameraX;
         if (sx > w + 100 || sx < -200) continue;
-        const sy = groundY - obj.y - obj.h;
+        const sy = groundY - obj.y - obj.h + camY;
         const custom = colorHex(obj.color);
 
         if (obj.type === 'spike' || obj.type === 'spike_small') {
@@ -3298,12 +3382,67 @@ function render() {
             }
             ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.shadowBlur = 0;
-        } else if (obj.type === 'block') {
-            const blockCol = custom || (obj.letter ? (BLOCK_LETTER_COLORS[obj.letter] || '#3b82f6') : '#3b82f6');
-            ctx.fillStyle = blockCol + '66';
-            ctx.fillRect(sx, sy, obj.w, obj.h);
-            neonLine(ctx, brighten(blockCol, 0.5), fx.beatPulse, 2);
+            if (obj.type === 'spike_chain') {
+                const chainTop = camY + 8; // цепь до потолка (экранные координаты)
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.moveTo(sx + obj.w/2, obj.flip ? sy + obj.h : sy);
+                ctx.lineTo(sx + obj.w/2, chainTop); ctx.stroke(); ctx.setLineDash([]);
+            }
+        } else if (obj.type === 'saw') {
+            const scx = sx + obj.w/2, scy = sy + obj.h/2, rr = obj.radius;
+            obj.rot = (obj.rot || 0) + 0.03 * (obj.rotSpeed || 2);
+            ctx.save(); ctx.translate(scx, scy); ctx.rotate(obj.rot);
+            ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+            ctx.shadowBlur = 12; ctx.shadowColor = '#ef4444';
+            ctx.beginPath();
+            const teeth = 12;
+            for (let i = 0; i < teeth * 2; i++) {
+                const a = i * Math.PI / teeth, rad = i % 2 ? rr : rr * 0.75;
+                ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, rr * 0.25, 0, Math.PI*2);
+            ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.stroke(); ctx.restore();
+        } else if (obj.type === 'floor' || obj.type === 'ceiling') {
+            const fc = obj.type === 'floor' ? '#3b82f6' : '#f472b6';
+            ctx.fillStyle = fc + '88'; ctx.fillRect(sx, sy, obj.w, obj.h);
+            ctx.strokeStyle = brighten(fc, 0.5); ctx.lineWidth = 1;
+            for (let c = 0; c < obj.rows; c++) {
+                const y0 = sy + c * CONFIG.blockUnit;
+                ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx + obj.w, y0); ctx.stroke();
+            }
+            neonLine(ctx, brighten(fc, 0.6), fx.beatPulse, 2);
             ctx.strokeRect(sx, sy, obj.w, obj.h);
+            ctx.shadowBlur = 0;
+        } else if (obj.type === 'platform' || obj.type === 'platform_half' || obj.type === 'platform_oneway') {
+            const pc = obj.oneway ? '#a78bfa' : '#22d3ee';
+            ctx.fillStyle = pc + '55'; ctx.fillRect(sx, sy, obj.w, obj.h);
+            neonLine(ctx, brighten(pc, 0.5), fx.beatPulse, 1.5);
+            ctx.strokeRect(sx, sy, obj.w, obj.h);
+            if (obj.oneway) { ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(sx, sy+obj.h); ctx.lineTo(sx+obj.w, sy+obj.h); ctx.stroke(); ctx.setLineDash([]); }
+            ctx.shadowBlur = 0;
+        } else if (obj.type === 'ring') {
+            const rx = sx+obj.w/2, ry = sy+obj.h/2, rr = obj.radius;
+            const pulse = 0.85 + 0.15*Math.sin(fx.beatPulse*Math.PI*2);
+            ctx.save(); ctx.shadowBlur = 18*pulse; ctx.shadowColor = '#ffd400';
+            ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(rx,ry,rr,0,Math.PI*2); ctx.stroke(); ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255,212,0,0.10)';
+            ctx.beginPath(); ctx.arc(rx,ry,rr*0.78,0,Math.PI*2); ctx.fill();
+            for (let a=0;a<3;a++) {
+                const rot = fx.beatPulse*Math.PI*2*(a%2?-1:1) + a*Math.PI*2/3;
+                ctx.strokeStyle = '#ff8c00'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(rx,ry,rr*0.62,rot,rot+0.7); ctx.stroke();
+            }
+            for (let i=0;i<6;i++) {
+                const ang = fx.beatPulse*Math.PI*2 + i*Math.PI/3;
+                ctx.fillStyle = '#fff3b0';
+                ctx.beginPath(); ctx.arc(rx+Math.cos(ang)*rr*1.1, ry+Math.sin(ang)*rr*1.1, 1.6, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.restore();
+        } else if (obj.type === 'block') {
+            const blockCol = custom || (obj.letter ? (BLOCK_LETTER_COLORS[obj.letter] || '#3b82f6') : accent);
+            drawStoneBlock(sx, sy, obj.w, obj.h, blockCol, accent, fx.beatPulse);
             if (obj.letter) { // H3: буква на блоке
                 ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.min(obj.w, obj.h) * 0.6 + 'px sans-serif';
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3319,11 +3458,19 @@ function render() {
                 const modeColors = { ship: '#f0f', ball: '#ff0', ufo: '#f80', wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0' };
                 color = modeColors[obj.mode] || '#0ff';
             }
-            ctx.fillStyle = color + '30';
-            ctx.fillRect(sx, sy, obj.w, obj.h);
-            neonLine(ctx, color, fx.beatPulse, 2);
-            ctx.strokeRect(sx, sy, obj.w, obj.h);
+            const px = sx + obj.w/2, py = sy + obj.h/2, prx = obj.w/2, pry = obj.h/2;
+            ctx.save(); ctx.shadowBlur = 16 + 8*fx.beatPulse; ctx.shadowColor = color;
+            ctx.fillStyle = color + '22';
+            ctx.beginPath(); ctx.ellipse(px, py, prx, pry, 0, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = color; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(px, py, prx, pry, 0, 0, Math.PI*2); ctx.stroke();
             ctx.shadowBlur = 0;
+            ctx.strokeStyle = brighten(color, 0.4); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.ellipse(px, py, prx*0.82, pry*0.82, 0, 0, Math.PI*2); ctx.stroke();
+            ctx.setLineDash([6, 10]); ctx.lineDashOffset = -fx.beatPulse * 30;
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(px, py, prx*0.92, pry*0.92, 0, 0, Math.PI*2); ctx.stroke();
+            ctx.setLineDash([]); ctx.restore();
         } else if (obj.type === 'slope') {
             const color = '#3b82f6';
             ctx.fillStyle = color;
@@ -3355,10 +3502,16 @@ function render() {
             ctx.fillRect(sx, sy + obj.h * 0.5, obj.w, obj.h);
             ctx.shadowBlur = 0;
         } else if (obj.type === 'deco_block') {
-            ctx.fillStyle = obj.color || 'rgba(96,165,250,.15)';
-            ctx.fillRect(sx, sy, obj.w, obj.h);
-            ctx.strokeStyle = 'rgba(96,165,250,.5)'; ctx.lineWidth = 1;
-            ctx.strokeRect(sx, sy, obj.w, obj.h);
+            const dc = obj.color || accent;
+            if (obj.z > 5) {
+                ctx.fillStyle = dc + '12'; ctx.fillRect(sx, sy, obj.w, obj.h);
+                ctx.strokeStyle = dc + '55'; ctx.lineWidth = 1;
+                for (let gx = sx; gx < sx + obj.w; gx += 8) { ctx.beginPath(); ctx.moveTo(gx, sy); ctx.lineTo(gx, sy + obj.h); ctx.stroke(); }
+            } else {
+                ctx.fillStyle = dc + '18'; ctx.fillRect(sx, sy, obj.w, obj.h);
+                ctx.strokeStyle = dc + '44'; ctx.lineWidth = 1; ctx.strokeRect(sx, sy, obj.w, obj.h);
+                ctx.fillStyle = dc + '33'; ctx.fillRect(sx + 3, sy + 3, Math.max(2, obj.w - 6), 2);
+            }
         } else if (obj.type === 'gravity') {
             // #10: гравитационная зона — заливка + стрелки, пульсация по биту
             const beatPulse = isRunning ? music.getIntensity().beatPulse : 0;
@@ -3460,11 +3613,16 @@ function render() {
         }
     }
 
-    // Частицы (поверх объектов)
+    // Частицы (поверх объектов) — тоже сдвигаются при активной вертикальной камере.
+    ctx.save();
+    ctx.translate(0, camY);
     for (const p of particles) p.draw(ctx);
+    ctx.restore();
 
     drawEditorOverlay(groundY);
     // F5: полупрозрачный призрак лучшего забега
+    ctx.save();
+    ctx.translate(0, camY);
     if (isRunning && ghostData && music.isPlaying) {
         const gp = ghostPoseAt(music.getBeatFloat());
         if (gp && !gp.dead) {
@@ -3481,11 +3639,16 @@ function render() {
             ctx.restore();
         }
     }
+    ctx.restore(); // конец сдвига camY для F5-призрака
     // #7: эхо смертей — полупрозрачные силуэты в точках гибели
     drawDeathMarks(groundY, cameraX);
+    // Этап A2: сдвигаем игрока, призраков и их эффекты на camY одним transform.
+    ctx.save();
+    ctx.translate(0, camY);
     // #8: реплей-театр — призрак чужого прохождения
     drawTheaterGhost(groundY, cameraX);
-    drawPlayer(groundY, cameraX);
+    drawPlayer(groundY, cameraX, fx);
+    ctx.restore();
 
     // Bloom: лёгкое свечение всего кадра, усиливающееся на бите ( Phil refference )
     // #12: босс справа от камеры + HP-бар
@@ -3556,6 +3719,34 @@ function render() {
         } catch (e) { ctx.filter = 'none'; }
     }
     ctx.restore();
+}
+
+function drawStoneBlock(x, y, w, h, color, accent, pulse) {
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, brighten(color, 0.18));
+    grad.addColorStop(1, darkenColor(color, 0.5));
+    ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    const rows = Math.max(1, Math.round(h / CONFIG.blockUnit));
+    const cols = Math.max(1, Math.round(w / CONFIG.blockUnit));
+    ctx.strokeStyle = darkenColor(color, 0.72); ctx.lineWidth = 1;
+    for (let r = 1; r < rows; r++) {
+        const yy = y + r * h / rows;
+        ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
+        for (let c = 0; c < cols; c++) {
+            const off = (r % 2) * (w / cols) / 2;
+            const xx = x + c * (w / cols) + off;
+            if (xx < x + w - 1) { ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx, yy + h / rows); ctx.stroke(); }
+        }
+    }
+    for (let c = 1; c < cols; c++) {
+        const xx = x + c * w / cols;
+        ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h / rows); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x + w - 2, y, 2, h);
+    neonLine(ctx, accent || brighten(color, 0.5), pulse, 2);
+    ctx.strokeRect(x, y, w, h);
+    ctx.shadowBlur = 0;
 }
 
 const MODE_COLORS = {
@@ -3651,12 +3842,25 @@ const SKIN_DRAW = {
     dragon: { cube: drawCubeDragon, ship: drawShipDragon },
     racer:  { cube: drawCubeRacer,  ship: drawShipRacer },
 };
-function drawPlayer(groundY, camX) {
+function drawPlayer(groundY, camX, fx) {
     if (!player.alive) return;
     const sx = player.x - camX;
     const sy = groundY - player.y - player.h;
     const size = player.w;
     const color = playerColor();
+
+    if (player.mode === 'ship') {
+        ctx.save(); ctx.globalAlpha = 0.55 + fx.beatPulse * 0.35;
+        ctx.shadowBlur = 14; ctx.shadowColor = '#ff8c00';
+        const flame = 14 + fx.bass * 18;
+        const fg = ctx.createLinearGradient(sx, sy + size/2, sx - flame, sy + size/2);
+        fg.addColorStop(0, '#fff3b0'); fg.addColorStop(0.5, '#ff8c00'); fg.addColorStop(1, 'rgba(255,80,0,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.moveTo(sx, sy + size*0.35);
+        ctx.lineTo(sx - flame, sy + size/2);
+        ctx.lineTo(sx, sy + size*0.65); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
 
     // Skin Rush «змей»: светящаяся цепочка сегментов за ракетой. Каждый сегмент —
     // уменьшающийся ромб/капля, цвет по режиму (магента), затухает к хвосту.
@@ -3856,10 +4060,22 @@ const OBJECT_CATALOG = {
         { type: 'deco_block', ico: 'i-grid', label: 'Декор',   defaults: { w: 1, h: 1 } },
         { type: 'slope',      ico: 'i-chevron', label: 'Склон↑',  defaults: { dir: 'up', height: 1 } },
         { type: 'slope',      ico: 'i-chevron', label: 'Склон↓',  defaults: { dir: 'down', height: 1 } },
+        { type: 'floor',      ico: 'i-grid', label: 'Пол',     defaults: { fromBeat: 0, toBeat: 4, height: 1 } },
+        { type: 'ceiling',    ico: 'i-grid', label: 'Потолок', defaults: { fromBeat: 0, toBeat: 4, height: 1 } },
+    ]},
+    platforms: { ico: 'i-grid', label: 'Полки', items: [
+        { type: 'platform',       ico: 'i-grid', label: 'Платформа',  defaults: { w: 1 } },
+        { type: 'platform_half',  ico: 'i-grid', label: 'Ступенька',  defaults: { w: 0.5 } },
+        { type: 'platform_oneway',ico: 'i-grid', label: 'Односторон.',defaults: { w: 1 } },
+        { type: 'prefab_stairs',  ico: 'i-chevron', label: 'Лестница↑', defaults: {} },
+        { type: 'prefab_terrace', ico: 'i-grid', label: 'Терраса',  defaults: {} },
+        { type: 'prefab_well',    ico: 'i-x', label: 'Колодец',  defaults: {} },
     ]},
     danger: { ico: 'i-warning', label: 'Опасности', items: [
         { type: 'spike',      ico: 'i-warning', label: 'Шип',     defaults: {} },
         { type: 'spike_small',ico: 'i-warning', label: 'Малый',   defaults: {} },
+        { type: 'spike_chain',ico: 'i-warning', label: 'На цепи', defaults: {} },
+        { type: 'saw',        ico: 'i-warning', label: 'Пила',    defaults: { r: 1, rotSpeed: 2 } },
     ]},
     secret: { ico: 'i-star', label: 'Секреты', items: [
         { type: 'secret',     ico: 'i-star', label: 'Секрет', defaults: {} },
@@ -3889,6 +4105,7 @@ const OBJECT_CATALOG = {
         { type: 'portal', ico: 'i-bolt', label: 'Экстрим', defaults: { speed: 'extreme' } },
     ]},
     boosters: { ico: 'i-target', label: 'Бустеры', items: [
+        { type: 'ring', ico: 'i-target', label: 'Телепорт', defaults: { toId: 0 } },
         { type: 'orb', ico: 'i-coin', label: 'Орб ж',   defaults: { color: 'yellow' } },
         { type: 'orb', ico: 'i-coin', label: 'Орб с',   defaults: { color: 'blue' } },
         { type: 'orb', ico: 'i-coin', label: 'Орб к',   defaults: { color: 'red' } },
@@ -4246,6 +4463,13 @@ function drawEditorObjects2(g, w, groundY) {
             g.fillStyle = '#fff'; g.fillText(art.icon, p.sx + sw/2, p.sy + sh/2);
         } else if (o.type === 'deco_block') {
             g.fillStyle = 'rgba(148,163,184,.45)'; g.fillRect(p.sx, p.sy, sw, sh);
+        } else if (o.type === 'floor' || o.type === 'ceiling') {
+            // Этап A3: материальная полоса пола/потолка в редакторе.
+            g.fillStyle = o.type === 'floor' ? 'rgba(96,165,250,.55)' : 'rgba(244,114,182,.55)';
+            g.fillRect(p.sx, p.sy, sw, sh);
+            g.strokeStyle = o.type === 'floor' ? '#60a5fa' : '#f472b6';
+            g.lineWidth = 1; g.setLineDash([6, 4]);
+            g.strokeRect(p.sx, p.sy, sw, sh); g.setLineDash([]);
         } else if (o.type === 'gravity') {
             g.strokeStyle = o.dir === -1 ? '#a855f7' : '#22d3ee'; g.lineWidth = 2;
             g.strokeRect(p.sx, p.sy, sw, Math.min(sh, groundY - p.sy));
@@ -4719,6 +4943,9 @@ function e2ApplySnap(snap, forward) {
         } else {
             if (snap.index >= 0 && snap.index < objs.length) objs.splice(snap.index, 1);
         }
+    } else if (act === 'place-many') {
+        if (forward) objs.splice(Math.min(snap.index, objs.length), 0, ...JSON.parse(JSON.stringify(snap.objs)));
+        else objs.splice(Math.min(snap.index, objs.length), snap.objs.length);
     } else if (act === 'erase') {
         if (forward) {
             if (snap.index >= 0 && snap.index < objs.length) objs.splice(snap.index, 1);
@@ -4754,9 +4981,24 @@ function e2Redo() {
 
 // --- Шаг 3: place-режим ---
 function e2PlaceAt(item, beat, y) {
+    if (item.type.startsWith('prefab_')) {
+        const baseV = Math.max(1, Math.round(y / E2_UNIT));
+        const count = item.type === 'prefab_well' ? 4 : 5;
+        const made = [];
+        for (let i = 0; i < count; i++) {
+            const v = item.type === 'prefab_stairs' ? baseV + i * 2
+                    : item.type === 'prefab_terrace' ? baseV + Math.floor(i / 2) * 2
+                    : baseV + (count - i) * 2;
+            made.push({ type:'platform', beat:beat+i, v, w:item.type==='prefab_terrace'?2:1 });
+        }
+        e2PushUndo({ action: 'place-many', objs: JSON.parse(JSON.stringify(made)), index: currentLevelData.objects.length });
+        currentLevelData.objects.push(...made);
+        rebuildLevel(currentLevelData);
+        return;
+    }
     const o = Object.assign({ type: item.type, beat, y }, JSON.parse(JSON.stringify(item.defaults)));
     if (item.type === 'gravity') o.toBeat = beat + (item.defaults.toBeat || 4);
-    if (item.type === 'coin' || item.type === 'relic') o.id = ++uidCounter;
+    if (item.type === 'coin' || item.type === 'relic' || item.type === 'ring') o.id = ++uidCounter;
     if (item.type === 'coin') o.artId = item.defaults.artId || 1;
     e2PushUndo({ action: 'place', obj: JSON.parse(JSON.stringify(o)), index: currentLevelData.objects.length });
     currentLevelData.objects.push(o);
@@ -4914,6 +5156,13 @@ function colorHex(c) {
     return ({ p1: '#0ff', p2: '#f0f', red: '#ef4444', blue: '#60a5fa', green: '#34d399' })[c] || null;
 }
 function sortedByZ(arr) { return arr.slice().sort((a, b) => objZ(a) - objZ(b)); }
+let _zCacheSrc = null, _zCache = null, _zCacheLen = -1;
+function sortedByZCached(arr) {
+    if (_zCacheSrc !== arr || _zCacheLen !== arr.length) {
+        _zCacheSrc = arr; _zCacheLen = arr.length; _zCache = sortedByZ(arr);
+    }
+    return _zCache;
+}
 
 // ---- G3: rotation-aware hit-test (учитывает поворот объекта) ----
 function hitTest(o, wx, wy, gridSize) {
@@ -5202,14 +5451,11 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
-// ============================================================
 //  Stage 3 API
-// ============================================================
 function rebuildLevel(data) {
     currentLevelData = data;
     ({ objects: level, length: levelLength } = buildLevel(data));
     buildCheckpoints();
-    // J1: обновляем шкалу сложности в HUD
     if (difficultyEl) {
         const d = difficultyInfo(data.difficulty);
         difficultyEl.textContent = d.name + ' ' + '★'.repeat(d.stars);
@@ -5219,14 +5465,12 @@ function rebuildLevel(data) {
 }
 function saveLevel(data = currentLevelData) {
     currentLevelData = data;
-    // BUG-008 fix: приватный режим / переполнение квоты не должны ронять игру
     try { localStorage.setItem('gd_level', JSON.stringify(data)); }
     catch (e) { console.warn('[Level] save failed:', e); if (typeof showStatus === 'function') showStatus('Не удалось сохранить уровень'); }
     rebuildLevel(data);
     return data;
 }
 function loadLevel(data) {
-    // BUG-001 fix: если переданы данные (уровень дня / __levelAPI) — грузим их, не localStorage
     if (data && Array.isArray(data.objects)) {
         try { rebuildLevel(data); saveLevel(data); return data; }
         catch (e) { console.warn('[Level] ошибка загрузки переданного уровня:', e); return null; }
@@ -5247,11 +5491,7 @@ function importLevel(str) {
     } catch (e) { console.warn('[Level] ошибка импорта:', e); return null; }
 }
 
-// ============================================================
-// #6: Уровень дня + #8: Реплей-театр
-// ============================================================
 const DAILY_VERSION = 1;
-// Встроенный пул (fallback, если сеть недоступна). Формат как у __levelAPI: { objects: [...] }
 const BUILTIN_LEVELS = [
     { name: 'NEON SPRINT', author: 'RY', objects: [
         { type:'spike', beat:6 },{ type:'block', beat:10 },{ type:'orb', beat:14, color:'yellow' },
@@ -5278,7 +5518,6 @@ function getPlayerId() {
         return id;
     } catch (e) { return 'anon'; }
 }
-// Календарный день (НЕ игровое время) — Date.now() допустим вне игрового цикла.
 function utcDay() { return Math.floor(Date.now() / 86400000); }
 async function loadDailyLevel() {
     const day = utcDay();
@@ -5289,8 +5528,6 @@ async function loadDailyLevel() {
             levels = cached.levels; source = cached.source;
         }
     } catch (e) {}
-    // BUG-012 fix: внешние URL levels.json (@main) отдают 404 и хотя бы 12с.
-    // Уровень дня теперь детерминированно берётся из встроенного набора (без сети).
     if (!levels) {
         levels = BUILTIN_LEVELS;
         source = 'builtin';
@@ -5312,7 +5549,6 @@ async function loadDailyLevel() {
     return chosen;
 }
 
-// ---- #8: реплей-театр (переиспользует ghost-формат GR1) ----
 const replayPanel = document.getElementById('replay-panel');
 const replayInput = document.getElementById('replay-input');
 const replayStatus = document.getElementById('replay-status');
@@ -5360,7 +5596,6 @@ function theaterFrameAt(b) {
 }
 function drawTheaterGhost(groundY, camX) {
     if (!theaterData || !theaterPlaying) return;
-    // BUG-015 fix: реплей идёт в своём BPM, а не в текущем CONFIG.BPM
     const replayBpm = (theaterData && theaterData.bpm) || CONFIG.BPM;
     const b = theaterBaseBeat + (music.ctx.currentTime - theaterStartAt) * (replayBpm / 60) * theaterSpeed;
     const frame = theaterFrameAt(b);
@@ -5435,13 +5670,8 @@ if (replayScrub) {
         theaterStartAt = music.ctx.currentTime;
     });
 }
-// Вызываем загрузку уровня дня асинхронно, не блокируя старт
 loadDailyLevel();
 
-// ============================================================
-// Procedural generation (по мотивам SKIN RUSH Level.generate()).
-// Только по кнопке в редакторе — НЕ в рантайме. Формат {type, beat, ...}.
-// ============================================================
 function generateLevelData(beats = 64) {
     const rnd = (a, b) => a + Math.random() * (b - a);
     const objects = [];
@@ -5467,7 +5697,6 @@ function generateLevelData(beats = 64) {
         if (Math.random() < 0.2) push('coin', beat + rnd(0, seg), { artId: 1 + Math.floor(rnd(0, ARTIFACTS.length)) });
         beat += seg;
     }
-    // Обязательный финальный портал и реликвия
     push('relic', beats - 1.5, { id: 1 + Math.floor(rnd(0, RELICS.length)) });
     const locs = (currentLevelData.locations && currentLevelData.locations.length)
         ? currentLevelData.locations.map(l => ({ ...l }))
