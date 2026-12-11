@@ -406,11 +406,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     background:rgba(8,14,24,.97);border:1px solid #24374f;border-radius:16px;padding:22px}
   #level-select .ls-title{font-size:20px;font-weight:800;letter-spacing:1px;margin-bottom:14px;color:#e6eef7}
   #level-close{float:right;margin-top:-6px}
-  #levels-btn{position:fixed;left:50%;bottom:88px;transform:translateX(-190px);z-index:20;
-    display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;
-    background:rgba(10,18,30,.92);border:1px solid #24374f;color:#e6eef7;font-family:inherit;
-    font-size:13px;font-weight:700;letter-spacing:.5px;cursor:pointer;transition:border-color .15s}
-  #levels-btn:hover{border-color:#60a5fa}
 </style>
 </head>
 <body>
@@ -554,6 +549,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     <div class="row"><label for="cam-zoom"><svg class="ic sm"><use href="#i-search"/></svg> Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
     <div class="row"><label for="cam-shake"><svg class="ic sm"><use href="#i-pulse"/></svg> Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
     <div class="row"><label for="skin-sel"><svg class="ic sm"><use href="#i-palette"/></svg> Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
+    <div class="row" id="levels-row"><button id="levels-btn" title="Выбрать уровень"><svg class="ic sm"><use href="#i-flag"/></svg> Уровни…</button></div>
     <div class="row" id="daily-row"><button id="daily-btn" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></button></div>
     <div id="music-status"><svg class="ic sm"><use href="#i-music"/></svg> Проверка...</div>
 </div>
@@ -634,7 +630,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   color:#e6eef7;font-size:16px;font-weight:700;letter-spacing:1px;pointer-events:none;
   opacity:0;transition:opacity .25s;white-space:nowrap"><svg class="ic sm"><use href="#i-hand"/></svg> Тап / Space — прыжок</div>
 <button id="start-btn">Начать</button>
-<button id="levels-btn" title="Выбор уровня"><svg class="ic sm"><use href="#i-flag"/></svg> Уровни</button>
 <!-- ПЛАН 2 / БЛОК E: экран выбора уровня -->
 <div id="level-select">
     <div class="ls-box">
@@ -2073,6 +2068,7 @@ function normalizeObject(raw) {
         case 'deco_block':
             o.implemented = true; // F: рисуется в 07-render, не коллизится
             o.deco = true;
+            o.solid = false; o.deadly = false; // БАГ 5: явные флаги — декор никогда не убивает
             o.w = unit * (raw.w || 1);
             o.h = unit * (raw.h || 1);
             break;
@@ -2432,7 +2428,10 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     player.mode = snap ? snap.mode : 'cube';
     player.gravityDir = snap ? snap.gravityDir : 1;
     player.gravityTarget = player.gravityDir;
-    player.invulnUntil = 0;
+    // Рестарт с чекпоинта: 2 с неуязвимости, чтобы не умереть сразу в той же точке.
+    player.invulnUntil = (fromBeat > 0 && music.ctx)
+        ? music.ctx.currentTime + 2
+        : 0;
     player.slowUntil = 0;
     player.slowCharged = false;
     // #9: баффы сохраняются при респавне с чекпоинта, сбрасываются при новом забеге
@@ -3096,7 +3095,11 @@ function checkCollisions(dt) {
     const px = player.x, py = player.y, pw = player.w, ph = player.h;
     for (const obj of level) {
         if (!obj.implemented) continue;
-        const overlapX = (px + pw) > obj.x && px < (obj.x + obj.w);
+        // БАГ 4: spike_chain качается — коллизия следует за визуальным сдвигом.
+        const cx = obj.type === 'spike_chain'
+            ? obj.x + Math.sin(music.getBeatFloat() * (obj.swingSpeed || 2) * Math.PI * 2) * (obj.swingAmp || 24)
+            : obj.x;
+        const overlapX = (px + pw) > cx && px < (cx + obj.w);
         const overlapY = py < (obj.y + obj.h) && (py + ph) > obj.y;
         if (!overlapX || !overlapY) continue;
 
@@ -3732,9 +3735,12 @@ function render() {
             ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.shadowBlur = 0;
             if (obj.type === 'spike_chain') {
+                // БАГ 4: цепь качается по биту, как chain_saw/chain_block.
+                const cb = music.getBeatFloat();
+                const sw = Math.sin(cb * (obj.swingSpeed || 2) * Math.PI * 2) * (obj.swingAmp || 24);
                 const chainTop = camY + 8; // цепь до потолка (экранные координаты)
                 ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
-                ctx.beginPath(); ctx.moveTo(sx + obj.w/2, obj.flip ? sy + obj.h : sy);
+                ctx.beginPath(); ctx.moveTo(sx + obj.w/2 + sw, obj.flip ? sy + obj.h : sy);
                 ctx.lineTo(sx + obj.w/2, chainTop); ctx.stroke(); ctx.setLineDash([]);
             }
         } else if (obj.type === 'saw') {
