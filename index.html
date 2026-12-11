@@ -179,10 +179,6 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 @keyframes buffFlash { 0% { transform: scale(1.35); filter: brightness(2); } 100% { transform: scale(1); filter: none; } }
 #cp-flash { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) scale(.8); font-size: 22px; font-weight: 800; letter-spacing: 6px; color: #a78bfa; text-shadow: 0 0 18px #a78bfa; pointer-events: none; opacity: 0; z-index: 15; transition: opacity .2s, transform .2s; }
 #cp-flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#location-banner { position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%) scale(.85); opacity: 0; pointer-events: none; z-index: 20; padding: 14px 42px; background: rgba(6,10,20,.55); border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; text-align: center; transition: opacity .35s ease, transform .35s ease; }
-#location-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#location-banner .loc-name { font-size: 34px; font-weight: 800; letter-spacing: 8px; text-shadow: 0 0 18px currentColor; white-space: nowrap; }
-#location-banner .loc-sub { font-size: 12px; letter-spacing: 4px; margin-top: 6px; color: #cbd5e1; }
 
 /* ===================== STYLE PASS — единая стилистика ===================== */
 :root{
@@ -217,8 +213,6 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
 
 /* Баннеры */
 #cp-flash{letter-spacing:5px}
-#location-banner{border-radius:4px;backdrop-filter:blur(6px)}
-#location-banner .loc-name{letter-spacing:6px}
 
 /* Стартовые кнопки — градиент + мягкое свечение, отклик при нажатии */
 #start-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
@@ -391,6 +385,32 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   .finish-title{font-size:22px}
   .finish-badge{font-size:38px}
 }
+
+  /* ---------- ПЛАН 2 / БЛОК E: экран выбора уровня ---------- */
+  #level-select{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+    background:rgba(4,8,16,.86);backdrop-filter:blur(6px)}
+  #level-select.show{display:flex}
+  .level-card{display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:auto auto auto;
+    gap:2px 12px;align-items:center;text-align:left;padding:16px 18px;margin:0 0 10px;
+    background:rgba(12,20,34,.92);border:1px solid #24374f;border-radius:12px;color:#e6eef7;
+    font-family:inherit;cursor:pointer;transition:border-color .15s,transform .1s;width:100%}
+  .level-card:hover:not(.locked){border-color:#60a5fa;transform:translateX(3px)}
+  .level-card.locked{opacity:.45;cursor:not-allowed}
+  .lv-num{grid-row:1/4;font-size:30px;font-weight:800;color:#60a5fa;text-align:center}
+  .lv-name{font-size:17px;font-weight:700;letter-spacing:.5px}
+  .lv-sub{font-size:12px;color:#8fa6c0}
+  .lv-diff{grid-column:3;grid-row:1;font-size:11px;color:#fbbf24;text-transform:uppercase;letter-spacing:1px}
+  .lv-state{grid-column:3;grid-row:2/4;font-size:11px;color:#34d399;text-align:right}
+  .level-card.locked .lv-state{color:#8fa6c0}
+  #level-select .ls-box{max-width:560px;width:calc(100% - 40px);max-height:86vh;overflow:auto;
+    background:rgba(8,14,24,.97);border:1px solid #24374f;border-radius:16px;padding:22px}
+  #level-select .ls-title{font-size:20px;font-weight:800;letter-spacing:1px;margin-bottom:14px;color:#e6eef7}
+  #level-close{float:right;margin-top:-6px}
+  #levels-btn{position:fixed;left:50%;bottom:88px;transform:translateX(-190px);z-index:20;
+    display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;
+    background:rgba(10,18,30,.92);border:1px solid #24374f;color:#e6eef7;font-family:inherit;
+    font-size:13px;font-weight:700;letter-spacing:.5px;cursor:pointer;transition:border-color .15s}
+  #levels-btn:hover{border-color:#60a5fa}
 </style>
 </head>
 <body>
@@ -450,7 +470,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     </div>
 </div>
 <div id="gravity-indicator"><svg class="ic sm"><use href="#i-restart"/></svg> Гравитация перевёрнута</div>
-<div id="location-banner"><div class="loc-name">DUST II</div><div class="loc-sub">ЛОКАЦИЯ</div></div>
 <div id="voice-subtitle" style="position:absolute;left:50%;bottom:80px;transform:translateX(-50%);
      background:rgba(0,0,0,.7);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;
      opacity:0;transition:opacity .2s;pointer-events:none;z-index:20"></div>
@@ -610,11 +629,21 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 <div id="buff-bar"></div>
 <div id="cp-flash"><svg class="ic sm"><use href="#i-check"/></svg> ЧЕКПОИНТ</div>
 <!-- K2: обучение — подсказка после 2 смертей в начале уровня -->
-<div id="tutorial-hint" style="position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:15;
+<div id="tutorial-hint" style="position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:15;
   padding:12px 26px;background:rgba(6,10,20,.85);border:1px solid #60a5fa;border-radius:12px;
   color:#e6eef7;font-size:16px;font-weight:700;letter-spacing:1px;pointer-events:none;
   opacity:0;transition:opacity .25s;white-space:nowrap"><svg class="ic sm"><use href="#i-hand"/></svg> Тап / Space — прыжок</div>
 <button id="start-btn">Начать</button>
+<button id="levels-btn" title="Выбор уровня"><svg class="ic sm"><use href="#i-flag"/></svg> Уровни</button>
+<!-- ПЛАН 2 / БЛОК E: экран выбора уровня -->
+<div id="level-select">
+    <div class="ls-box">
+        <button id="level-close"><svg class="ic sm"><use href="#i-x"/></svg> Закрыть</button>
+        <div class="ls-title">Выбор уровня</div>
+        <div id="level-list"></div>
+    </div>
+</div>
+
 <div id="pause-actions">
     <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
     <button id="pause-restart"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
@@ -1222,8 +1251,8 @@ const undoBtn = document.getElementById('undo-btn');
 const redoBtn = document.getElementById('redo-btn');
 const duplicateBtn = document.getElementById('duplicate-btn');
 const locationBanner = document.getElementById('location-banner');
-const locNameEl = locationBanner.querySelector('.loc-name');
-const locSubEl = locationBanner.querySelector('.loc-sub');
+const locNameEl = locationBanner ? locationBanner.querySelector('.loc-name') : null;
+const locSubEl = locationBanner ? locationBanner.querySelector('.loc-sub') : null;
 const musicStatusEl = document.getElementById('music-status');
 function setMusicStatus(text, ico) {
     if (!musicStatusEl) return;
@@ -1799,78 +1828,170 @@ const LOCATION_PRESETS = [
 const DEFAULT_LOCATION = { name:'DUST II', skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' };
 
 // Объединённый уровень: куб → корабль → куб → шар → куб, плюс орбы/монеты
+// ПЛАН 2 / блок D: стартовая карта на 150 бит (≈70 с при 128 BPM), вся высота 14 блоков.
+// Правила проходимости: прыжок 2,88 блока и 6,3 блока дальности; полки с шагом
+// не ближе 1,6 бита, подъём <= 2 блока; шипы на земле не ближе 2,4 бита друг к другу.
+// Полки кирпичные и убивают сбоку/снизу — не ставить их вплотную друг к другу.
 const LEVEL_DATA = {
     bpm: 128,
     locations: LOCATION_PRESETS.map(l => ({ ...l })),
     objects: [
-    // === РАЗДЕЛ 1: куб, ряды шипов и мелкие шипы (как на фото) ===
-    // БАГ 2: шипы разнесены на 1,7 бита (350 px) — прыжок с «кузнечиком» летит
-    // ~319 px, прежние пары с шагом 200 px убивали приземлением на второй шип.
-    { type: 'spike',       beat: 3 },
-    { type: 'spike',       beat: 4.75 },
+    { type: 'spike', beat: 3 },
+    { type: 'orb', beat: 4.2, color: 'yellow', y: 110 },
     { type: 'spike_small', beat: 6.5 },
-    { type: 'spike',       beat: 8.25 },
-    { type: 'orb',         beat: 9.5,  color: 'yellow', y: 150 },
-    { type: 'spike_small', beat: 11 },
-    { type: 'spike',       beat: 12.75 },
-    { type: 'spike_small', beat: 14.5 },
-    { type: 'block',       beat: 16, height: 2 },
-    { type: 'orb',         beat: 17.5, color: 'blue', y: 200 },
-    // === РАЗДЕЛ 2: склоны, пэд, башни ===
-    { type: 'slope',       beat: 19, dir: 'up',   height: 2 },
-    { type: 'slope',       beat: 21, dir: 'down', height: 2 },
-    { type: 'pad',         beat: 23 },
-    { type: 'block',       beat: 25, height: 4 },
-    { type: 'block',       beat: 26, height: 4 },
-    { type: 'spike_small', beat: 27.5 },
-    { type: 'spike_small', beat: 29.25 },
-    { type: 'orb',         beat: 30, color: 'red', y: 120 },
-    // === РАЗДЕЛ 3: портал в корабль, поток шипов ===
-    { type: 'portal',      beat: 32, mode: 'ship' },
-    { type: 'spike',       beat: 35, y: 200, flip: true },
-    { type: 'spike',       beat: 37, y: 150, flip: true },
-    { type: 'spike',       beat: 39, y: 250, flip: true },
-    { type: 'spike_small', beat: 41, y: 100, flip: true },
-    { type: 'spike_small', beat: 41.5, y: 100, flip: true },
-    { type: 'spike_small', beat: 42, y: 100, flip: true },
-    { type: 'orb',         beat: 44, color: 'yellow', y: 180 },
-    { type: 'portal',      beat: 46, mode: 'cube' },
-    // === РАЗДЕЛ 4: башни и потолочные шипы (как на фото) ===
-    { type: 'block',       beat: 48, height: 5 },
-    { type: 'spike',       beat: 50, y: 300, flip: true },
-    { type: 'spike',       beat: 52, y: 300, flip: true },
-    { type: 'block',       beat: 54, height: 3 },
-    { type: 'spike_small', beat: 55.5 },
-    { type: 'spike_small', beat: 56 },
-    { type: 'spike_small', beat: 56.5 },
-    { type: 'orb',         beat: 58, color: 'blue', y: 160 },
-    // === РАЗДЕЛ 5: шар, гравитация, деко, реликвии ===
-    { type: 'portal',      beat: 60, mode: 'ball' },
-    { type: 'gravity',     beat: 62, toBeat: 66, dir: -1, ease: 0.3 },
-    { type: 'spike',       beat: 64, y: 250, flip: true },
-    { type: 'spike',       beat: 65, y: 250, flip: true },
-    { type: 'orb',         beat: 67, color: 'red', y: 130 },
-    { type: 'relic',       beat: 68, id: 1 },
-    { type: 'portal',      beat: 70, mode: 'cube' },
-    { type: 'gravity',     beat: 72, toBeat: 76, dir: 1, ease: 0.3 },
-    { type: 'deco_block',  beat: 74, y: 180, w: 3, h: 2 },
-    { type: 'spike_small', beat: 76 },
+    { type: 'orb', beat: 8.2, color: 'blue', y: 160 },
+    { type: 'spike', beat: 10.5 },
+    { type: 'spike_small', beat: 13.5 },
+    { type: 'orb', beat: 14.5, color: 'yellow', y: 90 },
+    { type: 'platform', beat: 16.5, v: 2, w: 3 },
+    { type: 'platform', beat: 18.1, v: 4, w: 3 },
+    { type: 'platform', beat: 19.7, v: 6, w: 3 },
+    { type: 'spike_carpet', beat: 16.5, fromBeat: 16.5, toBeat: 22 },
+    { type: 'platform', beat: 22.5, v: 6, w: 3 },
+    { type: 'spike', beat: 25, y: 0 },
+    { type: 'platform', beat: 26.5, v: 4, w: 3 },
+    { type: 'spike_carpet', beat: 26.5, fromBeat: 26.5, toBeat: 29.5 },
+    { type: 'spike', beat: 28.5, y: 0 },
+    { type: 'platform', beat: 29.5, v: 2, w: 2 },
+    { type: 'orb', beat: 31, color: 'yellow', y: 80 },
+    { type: 'spike', beat: 32.5 },
+    { type: 'spike', beat: 37.5 },
+    { type: 'spike', beat: 39.5, y: 352, flip: true },
+    { type: 'spike_small', beat: 41.5, y: 352, flip: true },
+    { type: 'spike', beat: 43.5, y: 352, flip: true },
+    { type: 'orb', beat: 40.5, color: 'blue', y: 150 },
+    { type: 'spike', beat: 45.5 },
+    { type: 'portal', beat: 47, mode: 'ship' },
+    { type: 'spike', beat: 49, y: 200, flip: true },
+    { type: 'spike_small', beat: 51, y: 120, flip: true },
+    { type: 'spike', beat: 53, y: 300, flip: true },
+    { type: 'chain_saw', beat: 55, y: 280, r: 0.9, swingAmp: 50, swingSpeed: 1.6 },
+    { type: 'spike_small', beat: 57, y: 180, flip: true },
+    { type: 'spike', beat: 59, y: 260, flip: true },
+    { type: 'orb', beat: 60.5, color: 'yellow', y: 170 },
+    { type: 'portal', beat: 62, mode: 'cube' },
+    { type: 'spike', beat: 64 },
+    { type: 'gear', beat: 66.5, v: 3, r: 1.6, rotSpeed: 1.2 },
+    { type: 'spike_small', beat: 68.5 },
+    { type: 'gear', beat: 70.5, v: 4, r: 2, rotSpeed: 1 },
+    { type: 'chain_saw', beat: 72.5, y: 300, r: 1, swingAmp: 60, swingSpeed: 1.4 },
+    { type: 'gear', beat: 74.5, v: 3, r: 1.5, rotSpeed: 1.5 },
+    { type: 'spike', beat: 76.5 },
+    { type: 'orb', beat: 78, color: 'red', y: 140 },
+    { type: 'spike_small', beat: 79 },
+    { type: 'platform', beat: 81, v: 2, w: 3 },
+    { type: 'enemy', beat: 82, v: 2 },
+    { type: 'spike_carpet', beat: 81, fromBeat: 81, toBeat: 88 },
+    { type: 'platform', beat: 85, v: 4, w: 3 },
+    { type: 'enemy', beat: 86, v: 4 },
+    { type: 'platform', beat: 88.5, v: 6, w: 3 },
+    { type: 'enemy', beat: 89.5, v: 6 },
+    { type: 'platform', beat: 92, v: 4, w: 3 },
+    { type: 'enemy', beat: 93, v: 4 },
+    { type: 'orb', beat: 95, color: 'yellow', y: 160 },
+    { type: 'spike', beat: 96.5 },
+    { type: 'spike_small', beat: 98.5 },
+    { type: 'spike_carpet', beat: 100, fromBeat: 100, toBeat: 125 },
+    { type: 'platform', beat: 100.5, v: 3, w: 3 },
+    { type: 'platform', beat: 103.5, v: 4, w: 3 },
+    { type: 'platform', beat: 106.5, v: 5, w: 3 },
+    { type: 'orb', beat: 105, color: 'blue', y: 200 },
+    { type: 'platform', beat: 109.5, v: 4, w: 3 },
+    { type: 'platform', beat: 112.5, v: 3, w: 3 },
+    { type: 'spike', beat: 113.5, y: 352, flip: true },
+    { type: 'platform', beat: 115.5, v: 4, w: 3 },
+    { type: 'gear', beat: 118.5, v: 5, r: 1.5, rotSpeed: 1.3 },
+    { type: 'platform', beat: 121.5, v: 3, w: 3 },
+    { type: 'platform', beat: 124, v: 2, w: 2 },
+    { type: 'arrow_block', beat: 127, v: 1, dir: 'up' },
+    { type: 'spike', beat: 129.5 },
+    { type: 'arrow_block', beat: 132, v: 2, dir: 'left' },
+    { type: 'spike_small', beat: 134.5 },
+    { type: 'chain_block', beat: 137, y: 300, w: 1, h: 1, swingAmp: 55, swingSpeed: 1.7 },
+    { type: 'spike', beat: 140 },
+    { type: 'arrow_block', beat: 142.5, v: 1, dir: 'up' },
+    { type: 'orb', beat: 144, color: 'yellow', y: 120 },
+    { type: 'spike', beat: 147.5 },
+    { type: 'relic', beat: 148.5, id: 1 },
+    { type: 'platform', beat: 24.8, v: 6, w: 2 },
+    { type: 'platform', beat: 33.8, v: 3, w: 3 },
+    { type: 'platform', beat: 36.5, v: 3, w: 3 },
+    { type: 'platform', beat: 38.5, v: 3, w: 2 },
+    { type: 'spike', beat: 42.5 },
+    { type: 'platform', beat: 49, v: 4, w: 3 },
+    { type: 'platform', beat: 56, v: 5, w: 3 },
+    { type: 'platform', beat: 65, v: 3, w: 2 },
+    { type: 'platform', beat: 69.5, v: 2, w: 3 },
+    { type: 'spike_small', beat: 71.5 },
+    { type: 'platform', beat: 77.5, v: 4, w: 3 },
+    { type: 'spike', beat: 79.8 },
+    { type: 'platform', beat: 95.5, v: 3, w: 3 },
+    { type: 'platform', beat: 98.2, v: 2, w: 2 },
+    { type: 'spike_small', beat: 101 },
+    { type: 'platform', beat: 102.8, v: 5, w: 2 },
+    { type: 'spike', beat: 104 },
+    { type: 'platform', beat: 108.2, v: 5, w: 2 },
+    { type: 'spike_small', beat: 110.5 },
+    { type: 'platform', beat: 111.8, v: 4, w: 2 },
+    { type: 'spike', beat: 116.5, y: 352, flip: true },
+    { type: 'platform', beat: 119.5, v: 2, w: 3 },
+    { type: 'spike', beat: 123 },
+    { type: 'platform', beat: 126.5, v: 4, w: 3 },
+    { type: 'platform', beat: 131, v: 2, w: 3 },
+    { type: 'platform', beat: 136, v: 4, w: 3 },
+    { type: 'platform', beat: 141.5, v: 3, w: 2 },
+    { type: 'platform', beat: 145.2, v: 2, w: 2 },
+    { type: 'spike', beat: 149 },
+    { type: 'platform', beat: 47.5, v: 8, w: 3 },
+    { type: 'platform', beat: 54, v: 10, w: 3 },
+    { type: 'platform', beat: 84.5, v: 8, w: 2 },
+    { type: 'platform', beat: 93.5, v: 9, w: 2 },
+    { type: 'platform', beat: 101.5, v: 9, w: 2 },
+    { type: 'platform', beat: 105, v: 10, w: 2 },
+    { type: 'platform', beat: 118.5, v: 8, w: 2 },
+    { type: 'platform', beat: 128, v: 8, w: 2 },
+    { type: 'platform', beat: 133.5, v: 6, w: 3 },
+    { type: 'platform', beat: 138, v: 9, w: 2 },
+    { type: 'platform', beat: 142.5, v: 6, w: 2 },
+    { type: 'platform', beat: 146.5, v: 7, w: 2 },
+    { type: 'spike', beat: 46.5 },
+    { type: 'spike_small', beat: 51.5 },
+    { type: 'spike', beat: 55.5, y: 352, flip: true },
+    { type: 'spike', beat: 60.5 },
+    { type: 'spike_small', beat: 68 },
+    { type: 'spike', beat: 74.5 },
     { type: 'spike_small', beat: 76.5 },
-    { type: 'spike_small', beat: 77 },
-    { type: 'pad',         beat: 79 },
-    { type: 'relic',       beat: 80, id: 2 },
-    // === РАЗДЕЛ 6: финал ===
-    { type: 'block',       beat: 82, height: 4 },
-    { type: 'spike',       beat: 84, y: 280, flip: true },
-    { type: 'orb',         beat: 86, color: 'yellow', y: 150 },
-    { type: 'spike',       beat: 88 },
-    { type: 'spike_small', beat: 89 },
-    { type: 'spike_small', beat: 89.5 },
-    { type: 'spike_small', beat: 90 },
-    { type: 'relic',       beat: 92, id: 3 },
-    { type: 'deco_block',  beat: 94, y: 200, w: 4, h: 1 },
-    { type: 'spike',       beat: 96 },
-    { type: 'relic',       beat: 98, id: 4 },
+    { type: 'spike', beat: 85.5 },
+    { type: 'spike_small', beat: 90.5 },
+    { type: 'spike', beat: 94.5 },
+    { type: 'spike_small', beat: 104.5 },
+    { type: 'spike', beat: 110.5 },
+    { type: 'spike_small', beat: 114.5 },
+    { type: 'spike', beat: 122.5 },
+    { type: 'spike_small', beat: 130.5 },
+    { type: 'spike', beat: 135.5, y: 352, flip: true },
+    { type: 'spike_small', beat: 143.5 },
+    { type: 'spike', beat: 148.5 },
+    { type: 'coin', beat: 5, artId: 1 },
+    { type: 'coin', beat: 12, artId: 2 },
+    { type: 'coin', beat: 20.5, artId: 3 },
+    { type: 'coin', beat: 30, artId: 4 },
+    { type: 'coin', beat: 34, artId: 5 },
+    { type: 'coin', beat: 43, artId: 6 },
+    { type: 'coin', beat: 50, artId: 7 },
+    { type: 'coin', beat: 58, artId: 1 },
+    { type: 'coin', beat: 67, artId: 2 },
+    { type: 'coin', beat: 73, artId: 3 },
+    { type: 'coin', beat: 83, artId: 4 },
+    { type: 'coin', beat: 87, artId: 5 },
+    { type: 'coin', beat: 91, artId: 6 },
+    { type: 'coin', beat: 99, artId: 7 },
+    { type: 'coin', beat: 108, artId: 1 },
+    { type: 'coin', beat: 117, artId: 2 },
+    { type: 'coin', beat: 126, artId: 3 },
+    { type: 'coin', beat: 135, artId: 4 },
+    { type: 'coin', beat: 143, artId: 5 },
+    { type: 'coin', beat: 146, artId: 6 },
 ] };
 
 let level = [], levelLength = 0;
@@ -2225,13 +2346,9 @@ function getLocationForX(x) {
 let currentLocationName = null;
 let bannerHideAt = 0; // по времени AudioContext, без setTimeout
 function showLocationBanner(loc) {
-    const name = loc.name || 'НЕИЗВЕСТНАЯ';
-    locNameEl.textContent = name;
-    locSubEl.textContent = 'ЛОКАЦИЯ  ·  ' + name;
-    const accent = loc.accent || '#e8c9a0';
-    locationBanner.style.color = accent;
-    locationBanner.classList.add('show');
-    bannerHideAt = music.ctx ? (music.ctx.currentTime + 1.5) : 0;
+    // Блок A: названия карт/локаций на экране убраны полностью.
+    // Оставлено заглушкой, чтобы не искать вызовы по коду. Цвета локаций не трогаем.
+    return;
 }
 function updateCurrentLocation() {
     const loc = getLocationForX(player.x);
@@ -2349,7 +2466,6 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     }
     currentLocationName = null;
     bannerHideAt = 0;
-    locationBanner.classList.remove('show');
     updateCurrentLocation();
     updateGravityIndicator();
     updateModeIndicator(player.mode);
@@ -2734,6 +2850,9 @@ function finishRestart() {
 function finishNextLevel() {
     hideFinishOverlay();
     finishPending = false;
+    // ПЛАН 2 / БЛОК E: кнопка «Повысить уровень» ведёт к следующему уровню,
+    // а не просто увеличивает сложность текущего.
+    if (typeof window.nextLevel === 'function' && window.nextLevel()) return;
     const order = DIFFICULTY_SCALE.map(d => d.key);
     const source = (difficultySel && difficultySel.value) || currentLevelData.difficulty || 'easy';
     const cur = order.indexOf(source);
@@ -3378,11 +3497,6 @@ function update(dt) {
 
     progressEl.textContent = Math.min(100, Math.floor((player.x / levelLength) * 100));
 
-    if (bannerHideAt && music.ctx.currentTime >= bannerHideAt) {
-        locationBanner.classList.remove('show');
-        bannerHideAt = 0;
-    }
-
     const beat = music.getBeatFloat();
     const pulse = (beat - Math.floor(beat)) < 0.15;
     if (pulse !== lastPulse) { beatIndicator.classList.toggle('pulse', pulse); lastPulse = pulse; }
@@ -3700,13 +3814,23 @@ function render() {
             ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
         } else if (obj.type === 'enemy') {
             if (obj.alive !== false) {
-                ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2;
-                ctx.shadowBlur = 10; ctx.shadowColor = '#a855f7';
-                ctx.fillRect(sx, sy, obj.w, obj.h); ctx.strokeRect(sx, sy, obj.w, obj.h);
-                ctx.fillStyle = '#1e293b'; // глаза
-                ctx.fillRect(sx + obj.w*0.2, sy + obj.h*0.2, obj.w*0.2, obj.h*0.12);
-                ctx.fillRect(sx + obj.w*0.6, sy + obj.h*0.2, obj.w*0.2, obj.h*0.12);
+                // ПЛАН 2 / F6: круг с глазами на ножке, покачивание по биту.
+                const ebeat = music.getBeatFloat();
+                const bob = Math.sin(ebeat * Math.PI * 2) * 2;
+                const cx = sx + obj.w / 2, cy = sy + obj.h / 2 + bob;
+                const rr = Math.min(obj.w, obj.h) * 0.42;
+                ctx.save();
+                ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2;
+                ctx.shadowBlur = 12; ctx.shadowColor = '#a855f7';
+                ctx.beginPath(); ctx.moveTo(cx, sy + obj.h); ctx.lineTo(cx, cy); ctx.stroke();
+                const eg = ctx.createRadialGradient(cx - rr*0.3, cy - rr*0.3, 1, cx, cy, rr);
+                eg.addColorStop(0, '#d8b4fe'); eg.addColorStop(1, '#7e22ce');
+                ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI*2); ctx.fill(); ctx.stroke();
                 ctx.shadowBlur = 0;
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.arc(cx - rr*0.35, cy - rr*0.1, rr*0.16, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + rr*0.35, cy - rr*0.1, rr*0.16, 0, Math.PI*2); ctx.fill();
+                ctx.restore();
             }
         } else if (obj.type === 'floor' || obj.type === 'ceiling') {
             const fc = obj.type === 'floor' ? '#3b82f6' : '#f472b6';
@@ -3721,9 +3845,14 @@ function render() {
             ctx.shadowBlur = 0;
         } else if (obj.type === 'platform' || obj.type === 'platform_half' || obj.type === 'platform_oneway') {
             const pc = obj.oneway ? '#a78bfa' : '#22d3ee';
-            ctx.fillStyle = pc + '55'; ctx.fillRect(sx, sy, obj.w, obj.h);
-            neonLine(ctx, brighten(pc, 0.5), fx.beatPulse, 1.5);
-            ctx.strokeRect(sx, sy, obj.w, obj.h);
+            // ПЛАН 2 / F2+F3: кирпичная заливка + сетка 1x1 + яркая кромка сверху.
+            drawStoneBlock(sx, sy, obj.w, obj.h, pc, accent, fx.beatPulse);
+            ctx.save();
+            ctx.shadowBlur = 14 + fx.beatPulse * 10; ctx.shadowColor = brighten(pc, 0.6);
+            ctx.fillStyle = brighten(pc, 0.7); ctx.fillRect(sx, sy, obj.w, 3);
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(sx, sy + 3, obj.w, 1);
+            ctx.restore();
             if (obj.oneway) { ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(sx, sy+obj.h); ctx.lineTo(sx+obj.w, sy+obj.h); ctx.stroke(); ctx.setLineDash([]); }
             ctx.shadowBlur = 0;
         } else if (obj.type === 'ring') {
@@ -4219,6 +4348,19 @@ function drawPlayer(groundY, camX, fx) {
             ctx.shadowBlur = 14; ctx.shadowColor = col;
             ctx.lineWidth = Math.max(1, 4 * b.life * seg);
             ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        ctx.restore();
+        // ПЛАН 2 / F7: струя цвета режима — искры вдоль трейла, пульсирующие по биту.
+        ctx.save();
+        const sparkCol = MODE_COLORS[player.mode] || color;
+        ctx.fillStyle = sparkCol; ctx.shadowBlur = 10; ctx.shadowColor = sparkCol;
+        for (let i = 1; i < player.trail.length; i += 2) {
+            const t = player.trail[i];
+            if (t.life <= 0) continue;
+            const px = t.x - camX + size / 2, py = groundY - t.y - player.h / 2;
+            const r = (1 + fx.beatPulse * 2) * t.life;
+            ctx.globalAlpha = t.life * (0.25 + fx.beatPulse * 0.35);
+            ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
     }
@@ -6043,6 +6185,226 @@ window.__levelAPI = {
 loadLevel();
 requestAnimationFrame(gameLoop);
 console.log('[Merged] ready: cube/ship/ball + музыка + редактор + локации DUST II / POCHINKI / MILITARY BASE / SCHOOL. __levelAPI доступен.');
+
+// ---------- ПЛАН 2 / БЛОК E: три уровня, прогресс, экран выбора ----------
+// Хранилище — localStorage 'gd_progress' = { levelId: { done, best, attempts } }.
+// Уровни 2 и 3 собираются процедурно из генератора с разными профилями сложности,
+// чтобы не держать в коде три раза по 150 бит объектов.
+
+const GD_PROGRESS_KEY = 'gd_progress';
+const GD_LEVELS = [
+    { id: 'dust',    name: 'DUST II',        subtitle: 'разминка · 150 бит',  diff: 'Легко',     loc: 0 },
+    { id: 'pochinki',name: 'POCHINKI',       subtitle: 'плотнее · 160 бит',  diff: 'Средне',    loc: 1 },
+    { id: 'military',name: 'MILITARY BASE',  subtitle: 'жёстко · 175 бит',   diff: 'Сложно',    loc: 2 },
+];
+
+function loadProgress() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(GD_PROGRESS_KEY) || '{}');
+        return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) { return {}; }
+}
+function saveProgress(p) {
+    try { localStorage.setItem(GD_PROGRESS_KEY, JSON.stringify(p)); } catch (e) {}
+}
+function getLevelProgress(levelId) {
+    const p = loadProgress();
+    return p[levelId] || { done: false, best: 0, attempts: 0 };
+}
+function recordLevelResult(levelId, { done, progress, attempts }) {
+    const all = loadProgress();
+    const cur = all[levelId] || { done: false, best: 0, attempts: 0 };
+    cur.done = cur.done || !!done;
+    cur.best = Math.max(cur.best || 0, Math.round(progress || 0));
+    cur.attempts = Math.max(cur.attempts || 0, attempts || 0);
+    all[levelId] = cur;
+    saveProgress(all);
+    return cur;
+}
+function isLevelUnlocked(levelId) {
+    const idx = GD_LEVELS.findIndex(l => l.id === levelId);
+    if (idx <= 0) return true;
+    const prev = getLevelProgress(GD_LEVELS[idx - 1].id);
+    return !!prev.done;
+}
+
+// ---- Генератор: детерминированный PRNG, чтобы уровень был одинаковым всегда ----
+function levelRng(seed) {
+    let s = seed >>> 0 || 1;
+    return () => {
+        s ^= s << 13; s >>>= 0;
+        s ^= s >> 17;
+        s ^= s << 5;  s >>>= 0;
+        return s / 4294967296;
+    };
+}
+
+// Профиль сложности: длина, шаг шипов, плотность полок, сколько опасных объектов.
+function levelProfile(idx) {
+    if (idx === 0) return { beats: 150, spikeGap: 5.5, platEvery: 2.6, hazards: 0.55, highChance: 0.35, seed: 1301 };
+    if (idx === 1) return { beats: 160, spikeGap: 4.2, platEvery: 2.1, hazards: 0.75, highChance: 0.5,  seed: 2207 };
+    return            { beats: 175, spikeGap: 3.3, platEvery: 1.8, hazards: 0.95, highChance: 0.6,  seed: 3313 };
+}
+
+function generateLevelObjects(idx) {
+    const pr = levelProfile(idx);
+    const rnd = levelRng(pr.seed);
+    const objs = [];
+    const add = (type, beat, extra = {}) => objs.push({ type, beat: +beat.toFixed(2), ...extra });
+
+    // Полки: высота 2..10, подъём между соседями не больше 2 блоков (прыжок 2.88).
+    let beat = 3.0, lastH = 0, flip = false;
+    while (beat < pr.beats - 3) {
+        let h = 2 + Math.floor(rnd() * 5);                       // 2..6 база
+        if (rnd() < pr.highChance) h = 7 + Math.floor(rnd() * 4); // 7..10 верхний ярус
+        if (Math.abs(h - lastH) > 2) h = lastH + (h > lastH ? 2 : -2);
+        h = Math.max(1, Math.min(10, h));
+        add('platform', beat, { v: h, w: rnd() < 0.6 ? 3 : 2 });
+        lastH = h;
+        beat += pr.platEvery + rnd() * 0.7;
+    }
+
+    // Шипы на земле — шаг не меньше spikeGap, чтобы можно было перепрыгивать.
+    beat = 4.5;
+    while (beat < pr.beats - 2) {
+        add(rnd() < 0.65 ? 'spike' : 'spike_small', beat);
+        if (rnd() < 0.12) add('spike_small', beat + 0.55);
+        beat += pr.spikeGap + rnd() * 1.6;
+    }
+
+    // Ковры шипов — редкие, не на старте.
+    for (let b = 30; b < pr.beats - 10; b += 26 + Math.floor(rnd() * 8)) {
+        add('spike_carpet', b, { w: 3 });
+    }
+
+    // Опасная механика в зависимости от сложности.
+    const hazardEvery = 22 - idx * 4;
+    for (let b = 18; b < pr.beats - 8; b += hazardEvery + rnd() * 6) {
+        const r = rnd();
+        if (r < 0.3 * pr.hazards) add('gear', b, { v: 3 + Math.floor(rnd() * 3), r: 34 });
+        else if (r < 0.5 * pr.hazards) add('chain_saw', b, { v: 5 + Math.floor(rnd() * 3) });
+        else if (r < 0.7 * pr.hazards) add('enemy', b, { v: 1 });
+        else if (r < 0.85 * pr.hazards) add('arrow_block', b, { v: 2, w: 2 });
+        else add('chain_block', b, { v: 4, w: 2 });
+    }
+
+    // Орбы — по одному в среднем каждые 15 битов, чтобы был путь в воздухе.
+    for (let b = 12; b < pr.beats - 6; b += 13 + rnd() * 5) {
+        add('orb', b, { v: 3 + Math.floor(rnd() * 4), color: ['yellow', 'blue', 'red'][Math.floor(rnd() * 3)] });
+    }
+
+    // Порталы смены режима — 2 на уровень.
+    add('portal', Math.round(pr.beats * 0.42), { mode: idx === 0 ? 'ship' : 'ball' });
+    add('portal', Math.round(pr.beats * 0.74), { mode: 'cube' });
+
+    // Реликвия и монеты.
+    add('relic', Math.round(pr.beats * 0.62), { v: 4 });
+    for (let b = 6; b < pr.beats - 4; b += 7 + rnd() * 3) add('coin', b, { v: 1 + Math.floor(rnd() * 4) });
+
+    return objs;
+}
+
+// Данные уровня: первый берётся из LEVEL_DATA (ручная карта), остальные — генератор.
+function getLevelData(idx) {
+    if (idx === 0) return JSON.parse(JSON.stringify(LEVEL_DATA));
+    const objs = generateLevelObjects(idx);
+    const maxBeat = Math.max(...objs.map(o => o.beat));
+    return {
+        bpm: 128,
+        locations: LOCATION_PRESETS.map(l => ({ ...l })),
+        objects: objs,
+        _maxBeat: maxBeat,
+    };
+}
+
+function loadLevelById(levelId) {
+    const idx = GD_LEVELS.findIndex(l => l.id === levelId);
+    if (idx < 0) return false;
+    if (!isLevelUnlocked(levelId)) {
+        if (typeof showStatus === 'function') showStatus('Сначала пройди ' + GD_LEVELS[idx - 1].name);
+        return false;
+    }
+    currentLevelData = getLevelData(idx);
+    ({ objects: level, length: levelLength } = buildLevel(currentLevelData));
+    buildCheckpoints();
+    currentLevelIdx = idx;
+    attempts = 1;
+    if (typeof attemptsEl !== 'undefined' && attemptsEl) attemptsEl.textContent = attempts;
+    resetPlayer(0);
+    if (typeof showStatus === 'function') showStatus('Уровень: ' + GD_LEVELS[idx].name);
+    renderLevelSelect();
+    return true;
+}
+
+let currentLevelIdx = 0;
+
+function nextLevel() {
+    const next = GD_LEVELS[currentLevelIdx + 1];
+    if (!next) { showStatus('Это последний уровень'); return false; }
+    if (loadLevelById(next.id)) { attempts = 1; if (attemptsEl) attemptsEl.textContent = attempts; return true; }
+    return false;
+}
+
+// ---- Экран выбора уровня ----
+function renderLevelSelect() {
+    const box = document.getElementById('level-list');
+    if (!box) return;
+    const prog = loadProgress();
+    box.innerHTML = GD_LEVELS.map((l, i) => {
+        const p = prog[l.id] || { done: false, best: 0 };
+        const locked = i > 0 && !(prog[GD_LEVELS[i - 1].id] || {}).done;
+        return `<button class="level-card${locked ? ' locked' : ''}" data-level="${l.id}" ${locked ? 'disabled' : ''}>
+            <span class="lv-num">${i + 1}</span>
+            <span class="lv-name">${l.name}</span>
+            <span class="lv-sub">${l.subtitle}</span>
+            <span class="lv-diff">${l.diff}</span>
+            <span class="lv-state">${p.done ? '✔ пройден · лучший ' + p.best + '%' : locked ? '🔒 закрыт' : p.best ? 'лучший ' + p.best + '%' : 'не начат'}</span>
+        </button>`;
+    }).join('');
+    box.querySelectorAll('.level-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.level;
+            if (loadLevelById(id)) hideLevelSelect();
+        });
+    });
+}
+
+function showLevelSelect() {
+    const el = document.getElementById('level-select');
+    if (!el) return;
+    renderLevelSelect();
+    el.classList.add('show');
+}
+function hideLevelSelect() {
+    const el = document.getElementById('level-select');
+    if (el) el.classList.remove('show');
+}
+
+function initLevelSelect() {
+    renderLevelSelect();
+    const openBtn = document.getElementById('levels-btn');
+    if (openBtn) openBtn.addEventListener('click', showLevelSelect);
+    const closeBtn = document.getElementById('level-close');
+    if (closeBtn) closeBtn.addEventListener('click', hideLevelSelect);
+    // Запоминаем, какой уровень играем, и пишем прогресс по финишу/смерти.
+    const origFinish = showFinishOverlay;
+    showFinishOverlay = function () {
+        const l = GD_LEVELS[currentLevelIdx];
+        if (l) recordLevelResult(l.id, { done: true, progress: 100, attempts });
+        // Ограничиваем доступ к следующему уровню, пока не пройден текущий.
+        const idx = GD_LEVELS.findIndex(x => x.id === l.id);
+        origFinish();
+        renderLevelSelect();
+    };
+}
+
+// публичный API для отладки/тестов
+window.__levelProgress = { levels: GD_LEVELS, load: loadLevelById, select: showLevelSelect,
+                           getProgress: getLevelProgress, record: recordLevelResult, next: nextLevel,
+                           get current() { return GD_LEVELS[currentLevelIdx]; } };
+window.nextLevel = nextLevel;
+// Инициализация после того, как все модули и DOM готовы (модуль идёт последним в order.txt).
+initLevelSelect();
 </script>
 </body>
 </html>
