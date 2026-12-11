@@ -13,30 +13,21 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #settings { display: none; }
 #settings.open { display: block; }
 /* Верхняя правая панель: пауза + настройки в одной красивой рамке; настройки ниже, без наложений */
-#top-controls { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; z-index: 11;
-    background: rgba(9,16,30,.82); border: 1px solid rgba(96,165,250,.3); border-radius: 12px;
-    padding: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
-#top-controls button { padding: 8px 12px; min-height: 44px; font: inherit; font-size: 13px; font-weight: 700;
+#top-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 11;
+    background: rgba(9,16,30,.82); border: 1px solid rgba(96,165,250,.3); border-radius: 14px;
+    padding: 6px; box-shadow: 0 4px 18px rgba(0,0,0,.45); backdrop-filter: blur(6px);
+    overflow: hidden; isolation: isolate; }
+#top-controls::before { content: ''; position: absolute; inset: -150%; z-index: -1;
+    background: conic-gradient(from 0deg, transparent 0 65%, #22d3ee 78%, #60a5fa 88%, #f472b6 96%, transparent 100%);
+    animation: tc-spin 3.5s linear infinite; }
+#top-controls::after { content: ''; position: absolute; inset: 1px; border-radius: 13px;
+    background: rgba(9,16,30,.94); z-index: -1; }
+@keyframes tc-spin { to { transform: rotate(360deg); } }
+#top-controls button { padding: 8px; width: 44px; height: 44px; min-height: 44px; justify-content: center; font: inherit; font-size: 13px; font-weight: 700;
     background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 8px;
     color: #e6eef7; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
 #top-controls button:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; }
 #top-controls button:disabled { opacity: .4; cursor: not-allowed; }
-#pause-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(.9); background: rgba(9,16,30,.95); border: 1px solid rgba(96,165,250,.4); border-radius: 16px; padding: 28px 40px; color: #e6eef7; text-align: center; z-index: 90; display: none; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
-#pause-overlay.show { display: block; }
-#pause-overlay h2 { font-size: 30px; letter-spacing: 6px; margin-bottom: 6px; color: #60a5fa; text-shadow: 0 0 16px #60a5fa; }
-#pause-overlay p { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
-#pause-overlay button { font: inherit; font-size: 15px; font-weight: 700; padding: 10px 22px; margin: 0 5px; border: none; border-radius: 9px; cursor: pointer; background: #34d399; color: #04203a; }
-#pause-overlay button.secondary { background: #475569; color: #e6eef7; }
-/* #6 Уровень дня + #8 Реплей-театр */
-#daily-banner { position: absolute; top: 16px; right: 160px; z-index: 9; pointer-events: auto;
-    background: rgba(9,16,30,.78); border: 1px solid rgba(250,204,21,.3); border-radius: 10px;
-    padding: 8px 12px; color: #fde68a; font-size: 12px; cursor: pointer; max-width: 260px; }
-#daily-banner:hover { border-color: #facc15; }
-#daily-banner small { display: block; color: #94a3b8; font-size: 10px; }
-/* BUG-024 fix: на узких экранах баннер не перекрывает панель кнопок */
-@media (max-width: 520px) {
-    #daily-banner { top: 76px; right: 16px; max-width: calc(100% - 32px); }
-}
 #replay-panel { position: absolute; top: 84px; right: 16px; width: 300px; z-index: 20; display: none;
     background: rgba(9,16,30,.95); border: 1px solid rgba(167,139,250,.4); border-radius: 12px;
     padding: 12px; color: #e6eef7; font-size: 12px; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
@@ -59,9 +50,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #mode-indicator { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 22px; background: rgba(10,10,30,.8); border: 2px solid #0ff; border-radius: 30px; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #0ff; text-shadow: 0 0 10px #0ff; z-index: 9; box-shadow: 0 0 20px rgba(0,255,255,.4); pointer-events: none; transition: color .2s, border-color .2s, text-shadow .2s, box-shadow .2s; }
 #gravity-indicator { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); color: #f59e0b; font-size: 12px; font-weight: 700; background: rgba(9,16,30,.72); border: 1px solid #f59e0b; border-radius: 8px; padding: 4px 12px; pointer-events: none; display: none; z-index: 9; }
 #gravity-indicator.flipped { display: block; }
-#start-btn, #resume-btn { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 14px 36px; font-size: 20px; font-weight: 700; border: none; border-radius: 12px; background: #60a5fa; color: #04203a; cursor: pointer; box-shadow: 0 4px 20px rgba(96,165,250,.4); }
-#resume-btn { background: #34d399; box-shadow: 0 4px 20px rgba(52,211,153,.4); display: none; }
-#start-btn:active, #resume-btn:active { transform: translateX(-50%) scale(.96); }
+#start-btn { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 14px 36px; font-size: 20px; font-weight: 700; border: none; border-radius: 12px; background: #60a5fa; color: #04203a; cursor: pointer; box-shadow: 0 4px 20px rgba(96,165,250,.4); }
+#start-btn:active { transform: translateX(-50%) scale(.96); }
 #start-btn:disabled { opacity: .5; cursor: wait; }
 #beat-indicator { position: absolute; top: 50%; right: 24px; width: 22px; height: 22px; border-radius: 50%; background: #60a5fa; transform: translateY(-50%) scale(.6); opacity: .25; transition: transform .06s ease-out, opacity .06s ease-out; pointer-events: none; }
 #beat-indicator.pulse { transform: translateY(-50%) scale(1.5); opacity: 1; }
@@ -91,8 +81,9 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
            grid-template-rows: 48px 1fr 50px 66px; background: #060b16; }
 #editor2.active { display: grid; }
 #editor2-toolbar { display: flex; align-items: center; gap: 6px; padding: 0 8px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
                    background: rgba(9,16,30,.96); border-bottom: 1px solid rgba(96,165,250,.3); }
-#editor2-toolbar button { min-width: 44px; height: 40px; font: inherit; font-size: 16px;
+#editor2-toolbar button { flex: 0 0 auto; min-width: 44px; height: 40px; font: inherit; font-size: 16px;
                           color: #e6eef7; background: rgba(96,165,250,.16);
                           border: 1px solid rgba(96,165,250,.3); border-radius: 8px; cursor: pointer; }
 #editor2-toolbar button .tb-label { display: block; font-size: 9px; line-height: 1; color: #9fb3cc; }
@@ -187,6 +178,7 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
     border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(9px);
     box-shadow:0 8px 26px rgba(0,0,0,.35);letter-spacing:.2px}
 #ui span{color:#fff;font-weight:700;text-shadow:none}
+#ui.hidden{display:none}
 #relic-combo,#relic-combo span{color:var(--accent)}
 
 /* Верхняя панель — пилюлевидные кнопки с иконками */
@@ -207,30 +199,35 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
 #gravity-indicator{border-radius:999px;letter-spacing:.6px;background:var(--panel)}
 
 /* Баннеры */
-#daily-banner{border-radius:var(--radius-sm);backdrop-filter:blur(8px);letter-spacing:.2px}
 #cp-flash{letter-spacing:5px}
 #location-banner{border-radius:4px;backdrop-filter:blur(6px)}
 #location-banner .loc-name{letter-spacing:6px}
 
 /* Стартовые кнопки — градиент + мягкое свечение, отклик при нажатии */
-#start-btn,#resume-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+#start-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
     padding:14px 38px;border-radius:999px;font-size:17px;letter-spacing:1.4px;text-transform:uppercase;
     background:linear-gradient(135deg,#22d3ee,#3b82f6);color:#04202a;
     border:1px solid rgba(255,255,255,.35);
     box-shadow:0 6px 28px rgba(56,189,248,.45),inset 0 1px 0 rgba(255,255,255,.45);
     transition:transform .14s,box-shadow .14s,filter .14s}
-#start-btn:hover,#resume-btn:hover{transform:translateX(-50%) translateY(-2px);filter:brightness(1.08)}
-#resume-btn{background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 6px 28px rgba(52,211,153,.4)}
-#start-btn:active,#resume-btn:active{transform:translateX(-50%) scale(.96)}
+#start-btn:hover{transform:translateX(-50%) translateY(-2px);filter:brightness(1.08)}
+#start-btn:active{transform:translateX(-50%) scale(.96)}
 
-/* Панель паузы */
-#pause-overlay{border-radius:18px;padding:30px 42px;backdrop-filter:blur(16px)}
-#pause-overlay h2{font-size:26px;letter-spacing:8px;font-weight:800}
-#pause-overlay button{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:999px;
-    background:linear-gradient(135deg,#5eead4,#0ea5e9);font-size:13px;letter-spacing:.6px;
-    transition:transform .14s,filter .14s}
-#pause-overlay button:hover{transform:translateY(-2px);filter:brightness(1.08)}
-#pause-overlay button.secondary{background:rgba(148,163,184,.2);border:1px solid var(--line)}
+/* Панель паузы — две компактные пилюли снизу, без рамки */
+#pause-actions{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+    display:none;gap:10px;z-index:10;white-space:nowrap}
+#pause-actions.show{display:flex}
+#pause-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    min-height:44px;padding:10px 20px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;
+    letter-spacing:.4px;cursor:pointer;color:#04202a;
+    background:linear-gradient(135deg,#5eead4,#0ea5e9);
+    border:1px solid rgba(255,255,255,.35);
+    box-shadow:0 6px 24px rgba(56,189,248,.35),inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .14s,box-shadow .14s,filter .14s}
+#pause-actions button:last-child{background:linear-gradient(135deg,#94a3b8,#475569);color:#e6eef7}
+#pause-actions button:hover{transform:translateY(-2px);filter:brightness(1.08)}
+#pause-actions button:active{transform:scale(.96)}
+@media(max-width:420px){#pause-actions button{padding:9px 14px;font-size:12px;min-height:40px}}
 
 /* Настройки и реплей — стеклянные панели */
 #settings,#replay-panel{border-radius:var(--radius);backdrop-filter:blur(14px) saturate(1.15)}
@@ -326,8 +323,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 /* Узкие экраны: HUD компактнее, верхняя панель не наезжает */
 @media (max-width:520px){
   #ui{font-size:11px;padding:8px 10px;line-height:1.5}
-  #top-controls button{padding:7px 9px;font-size:11px}
-  #top-controls button .btn-label{display:none}
+  #top-controls button{padding:6px;width:38px;height:38px;min-height:38px}
   #mode-indicator{font-size:10px;letter-spacing:1.5px;padding:7px 14px}
 }
 </style>
@@ -348,6 +344,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h9a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12h-9a6 6 0 0 0-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="i-hud" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 9h6M7 12.5h10M7 16h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M9 20h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.2 8.2 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c2 0 2-6 4-6s2 12 4 12 2-14 4-14 2 12 4 12 2-4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -388,11 +385,10 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     Практика: <span id="practice-state">выкл</span> · ЧП: <span id="cp-count">0</span> · Смертей: <span id="practice-deaths">0</span>
 </div>
 <div id="top-controls">
-    <button id="pause-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg><span class="btn-label">Пауза</span></button>
-    <button id="settings-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg><span class="btn-label">Настройки</span></button>
-    <button id="replay-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg><span class="btn-label">Театр</span></button>
+    <button id="pause-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg></button>
+    <button id="settings-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
+    <button id="replay-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg></button>
 </div>
-<div id="daily-banner" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></div>
 <div id="replay-panel">
     <h3><svg class="ic sm"><use href="#i-theater"/></svg> Реплей-театр</h3>
     <textarea id="replay-input" placeholder="Вставьте строку GR1:..."></textarea>
@@ -407,12 +403,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     </div>
     <input id="replay-scrub" type="range" min="0" max="1000" value="0">
     <div class="status" id="replay-status">Вставьте реплей или скопируйте свой.</div>
-</div>
-<div id="pause-overlay">
-    <h2>ПАУЗА</h2>
-    <p>Музыка и уровень остановлены</p>
-    <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
-    <button id="pause-restart" class="secondary"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
 </div>
 <!-- BUG-016 fix: мёртвый старый редактор (заменён #editor2) — скрыт из DOM/доступа -->
 <div id="editor" hidden aria-hidden="true">
@@ -462,11 +452,13 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
         <option value="medium_demon">Medium Demon ★★★★★★★★★★</option><option value="hard_demon">Hard Demon ★★★★★★★★★★</option>
         <option value="insane_demon">Insane Demon ★★★★★★★★★★</option><option value="extreme_demon">Extreme Demon ★★★★★★★★★★</option>
     </select></div>
+    <div class="row" id="hud-row"><label for="hud-toggle"><svg class="ic sm"><use href="#i-hud"/></svg> HUD слева</label><input id="hud-toggle" type="checkbox" checked></div>
     <div class="row" id="practice-row"><label for="practice-toggle"><svg class="ic sm"><use href="#i-flag"/></svg> Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
     <div class="row"><label for="cam-zoom"><svg class="ic sm"><use href="#i-search"/></svg> Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
     <div class="row"><label for="cam-shake"><svg class="ic sm"><use href="#i-pulse"/></svg> Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
     <div class="row"><label for="skin-sel"><svg class="ic sm"><use href="#i-palette"/></svg> Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
     <div class="row"><button id="editor-btn"><svg class="ic sm"><use href="#i-grid"/></svg> Редактор</button></div>
+    <div class="row" id="daily-row"><button id="daily-btn" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></button></div>
     <div id="music-status"><svg class="ic sm"><use href="#i-music"/></svg> Проверка...</div>
 </div>
 <!-- ==== Editor v2: tap-tap редактор (шаги 1–5) ==== -->
@@ -543,7 +535,10 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   color:#e6eef7;font-size:16px;font-weight:700;letter-spacing:1px;pointer-events:none;
   opacity:0;transition:opacity .25s;white-space:nowrap"><svg class="ic sm"><use href="#i-hand"/></svg> Тап / Space — прыжок</div>
 <button id="start-btn">Начать</button>
-<button id="resume-btn">Продолжить</button>
+<div id="pause-actions">
+    <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
+    <button id="pause-restart"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
+</div>
 
 <script>
 'use strict';
@@ -1051,8 +1046,13 @@ class MusicEngine {
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const startBtn = document.getElementById('start-btn');
-const resumeBtn = document.getElementById('resume-btn');
 const pauseBtn = document.getElementById('pause-btn');
+function setPauseIcon(playing) {
+    if (!pauseBtn) return;
+    const use = pauseBtn.querySelector('use');
+    if (use) use.setAttribute('href', playing ? '#i-play' : '#i-pause');
+    pauseBtn.title = playing ? 'Продолжить (Esc)' : 'Пауза / Продолжить (Esc)';
+}
 const settingsBtn = document.getElementById('settings-btn');
 // Единый helpers для кнопок с иконкой: сохраняет SVG, меняет только подпись.
 // Иконка каталога: SVG по id или стильная буква (D/J/S/H/F).
@@ -1069,7 +1069,7 @@ function setButtonContent(btn, ico, label) {
     const lab = btn.querySelector('.btn-label');
     if (lab) lab.textContent = label;
 }
-const pauseOverlay = document.getElementById('pause-overlay');
+const pauseActions = document.getElementById('pause-actions');
 const pauseResumeBtn = document.getElementById('pause-resume');
 const pauseRestartBtn = document.getElementById('pause-restart');
 const attemptsEl = document.getElementById('attempts');
@@ -1096,6 +1096,9 @@ const modeEl = document.getElementById('mode');
 const difficultyEl = document.getElementById('difficulty'); // J1
 const beatIndicator = document.getElementById('beat-indicator');
 const practiceToggle = document.getElementById('practice-toggle');
+// HUD toggle (слева) — показывать/скрывать сводку
+const hudToggle = document.getElementById('hud-toggle');
+const uiEl = document.getElementById('ui');
 // K5: настройки камеры
 let cameraZoomEnabled = true, cameraShakeEnabled = true;
 const camZoomEl = document.getElementById('cam-zoom');
@@ -1926,7 +1929,7 @@ let player = {
     // Audit fix C: объявлены сразу, а не только в resetPlayer
     invulnUntil: 0, slowUntil: 0, slowCharged: false,
     activeBuffs: newBuffs(),
-    trail: [], rotation: 0, visualRotation: 0,
+    trail: [], rotation: 0, visualRotation: 0, comboJumps: 0,
     // P0: состояние новых режимов
     holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
 };
@@ -2073,6 +2076,7 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     // #9: баффы сохраняются при респавне с чекпоинта, сбрасываются при новом забеге
     if (!fromBeat && !snapshot) { player.activeBuffs = newBuffs(); updateBuffBar(); }
     player.holding = false;
+    player.comboJumps = 0;
     player.grounded = player.mode !== 'ship' && player.mode !== 'ufo' && player.mode !== 'wave' && player.mode !== 'swing' && player.mode !== 'robot';
     player.holdStart = 0;
     player.waveElapsed = 0;
@@ -2160,9 +2164,8 @@ function pauseGame() {
     paused = true;
     player.holding = false;
     music.stop();
-    resumeBtn.style.display = 'block';
-    if (pauseOverlay) pauseOverlay.classList.add('show');
-    if (pauseBtn) pauseBtn.textContent = '▶ Продолжить';
+    if (pauseActions) pauseActions.classList.add('show');
+    setPauseIcon(true);
 }
 // Правильная пауза: по кнопке/Esc — ставит на паузу и снимает её,
 // не конфликтуя с оверлеем «Начать» и редактором.
@@ -2174,10 +2177,11 @@ function togglePause() {
 async function resumeFromPause() {
     if (!paused) return;
     paused = false;
-    if (pauseOverlay) pauseOverlay.classList.remove('show');
-    if (pauseBtn) pauseBtn.textContent = '⏸ Пауза';
-    resumeBtn.style.display = 'none';
+    if (pauseActions) pauseActions.classList.remove('show');
+    setPauseIcon(false);
     player.holding = false;
+    // Audit fix F: сбрасываем курсор записи призрака, иначе возобновлённый забег не пишется
+    ghostNextBeat = Math.floor(music.getBeatFloat() / GHOST_STEP) * GHOST_STEP;
     await music.resume();
     const fromBeat = pausedElapsed * CONFIG.BPM / 60;
     resuming = true;
@@ -2237,8 +2241,11 @@ function onAction(type) {
     const gy = window.innerHeight - CONFIG.groundHeight;
     if (type === 'down' && tryActivateOrb()) return; // орб съел тап
     if (player.mode === 'cube') {
+        player.holding = (type === 'down');
+        if (type === 'up') player.comboJumps = 0; // отпустили — серия прервалась
         if (type === 'down' && player.grounded) {
             player.vy = CONFIG.jumpImpulse;
+            player.comboJumps = 1; // «кузнечик»: первый прыжок серии
             player.grounded = false;
             player.rotation += Math.PI / 2;
             if (tutorialShown) hideTutorial(); // K2: игрок сделал прыжок — подсказка не нужна
@@ -2382,27 +2389,28 @@ startBtn.addEventListener('click', async () => {
     resuming = false;
     resetPlayer();
     startBtn.style.display = 'none';
-    resumeBtn.style.display = 'none';
+    if (pauseActions) pauseActions.classList.remove('show');
     await music.resume();
     // G2: пробуем цепочку источников; если все не сработали — процедурка
     const chain = await music.loadExternalChain(CONFIG.musicUrls);
     updateMusicStatus(music.usingExternal, chain);
     startRun(0);
 });
-resumeBtn.addEventListener('click', async () => {
-    resumeBtn.style.display = 'none';
-    player.holding = false;
-    // Audit fix F: сбрасываем курсор записи призрака, иначе возобновлённый забег не пишется
-    ghostNextBeat = Math.floor(music.getBeatFloat() / GHOST_STEP) * GHOST_STEP;
-    await music.resume();
-    const fromBeat = pausedElapsed * CONFIG.BPM / 60;
-    resuming = true;
-    startRun(fromBeat);
-});
 // Новая панель управления
 if (pauseBtn) pauseBtn.addEventListener('click', () => { togglePause(); });
+// HUD слева: вкл/выкл по чекбоксу в настройках (сохраняется в localStorage)
+if (hudToggle) {
+    try { hudToggle.checked = localStorage.getItem('gd_hud_visible') !== '0'; } catch(e){}
+    const applyHud = () => { if (uiEl) uiEl.classList.toggle('hidden', !hudToggle.checked); };
+    applyHud();
+    hudToggle.addEventListener('change', () => {
+        applyHud();
+        try { localStorage.setItem('gd_hud_visible', hudToggle.checked ? '1' : '0'); } catch(e){}
+    });
+}
 if (settingsBtn) settingsBtn.addEventListener('click', () => {
     const open = settingsEl.classList.toggle('open');
+    document.body.classList.toggle('settings-open', open);
     setButtonContent(settingsBtn, open ? 'i-x' : 'i-settings', open ? 'Закрыть' : 'Настройки');
     settingsBtn.style.borderColor = open ? '#60a5fa' : '';
     // При открытии настроек игра тоже встаёт на паузу
@@ -2410,11 +2418,10 @@ if (settingsBtn) settingsBtn.addEventListener('click', () => {
 });
 if (pauseResumeBtn) pauseResumeBtn.addEventListener('click', () => { resumeFromPause(); });
 if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', () => {
-    if (pauseOverlay) pauseOverlay.classList.remove('show');
-    if (pauseBtn) pauseBtn.textContent = '⏸ Пауза';
+    if (pauseActions) pauseActions.classList.remove('show');
+    setPauseIcon(false);
     paused = false;
     resuming = false;
-    resumeBtn.style.display = 'none';
     respawnAt = 0;
     reachedCheckpoint = -1;
     respawnBeat = 0;
@@ -2428,6 +2435,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (settingsEl && settingsEl.classList.contains('open')) {
         settingsEl.classList.remove('open');
+        document.body.classList.remove('settings-open');
         if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
         return;
     }
@@ -2510,6 +2518,16 @@ function updatePlayerPhysics(dt) {
         } else player.grounded = false;
         // куб поворачивается на 90° при каждом прыжке
         if (player.grounded) player.rotation = Math.round(player.rotation / (Math.PI / 2)) * (Math.PI / 2);
+        // «Кузнечик»: при удержании куб прыгает сразу после приземления.
+        // Чётные прыжки серии (2-й, 4-й…) — на 15% выше и, значит, дальше.
+        if (player.grounded && player.holding) {
+            player.comboJumps = (player.comboJumps || 0) + 1;
+            const mul = player.comboJumps % 2 === 0 ? 1.15 : 1;
+            player.vy = CONFIG.jumpImpulse * mul * player.gravityDir;
+            player.grounded = false;
+            player.rotation += Math.PI / 2;
+            music.sfx('jump');
+        }
         applySlopes(dt); // склон под игроком
 
     } else if (player.mode === 'ship') {
@@ -2704,7 +2722,7 @@ function die(reason = 'spike') {
         player.alive = false;
         isRunning = false;
         paused = false;
-        if (pauseOverlay) pauseOverlay.classList.remove('show');
+        if (pauseActions) pauseActions.classList.remove('show');
         music.stop();
         music.sfx('death');
         returnToEditor2();
@@ -2725,8 +2743,8 @@ function die(reason = 'spike') {
     player.alive = false;
     isRunning = false;
     paused = false;
-    if (pauseOverlay) pauseOverlay.classList.remove('show');
-    if (pauseBtn) pauseBtn.textContent = '⏸ Пауза';
+    if (pauseActions) pauseActions.classList.remove('show');
+    setPauseIcon(false);
     player.holding = false;
     music.stop();
     music.sfx('death');
@@ -3488,6 +3506,25 @@ function drawPlayer(groundY, camX) {
     const size = player.w;
     const color = playerColor();
 
+    // Сплошная светящаяся дуга-линия за кубом (как в оригинале):
+    // соединяем-points трейла в единую линию, толщина и прозрачность убывают к хвосту.
+    if (player.trail.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const col = MODE_COLORS[player.mode] || color;
+        for (let i = 1; i < player.trail.length; i++) {
+            const a = player.trail[i - 1], b = player.trail[i];
+            const ax = a.x - camX + size / 2, ay = groundY - a.y - player.h / 2;
+            const bx = b.x - camX + size / 2, by = groundY - b.y - player.h / 2;
+            const seg = i / player.trail.length; // 0 у хвоста, 1 у игрока
+            ctx.globalAlpha = b.life * seg * 0.9;
+            ctx.strokeStyle = col;
+            ctx.shadowBlur = 14; ctx.shadowColor = col;
+            ctx.lineWidth = Math.max(1, 4 * b.life * seg);
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        ctx.restore();
+    }
     // Хвост: последние позиции с затуханием и уменьшением размера (из референса)
     for (const t of player.trail) {
         if (t.life <= 0) continue;
@@ -3808,7 +3845,7 @@ function startEditor2Test() {
     resuming = false;
     resetPlayer(fromBeat);
     startBtn.style.display = 'none';
-    resumeBtn.style.display = 'none';
+    if (pauseActions) pauseActions.classList.remove('show');
     // BUG-005 fix: стартую сразу по жесту (procedure music), mp3 догружаю в фоне.
     (async () => {
         await music.resume();
@@ -5062,7 +5099,7 @@ async function loadDailyLevel() {
     }
     const idx = hashString(day + '|' + getPlayerId()) % levels.length;
     const chosen = levels[idx];
-    const banner = document.getElementById('daily-banner');
+    const banner = document.getElementById('daily-btn');
     const nameEl = document.getElementById('daily-name');
     const subEl = document.getElementById('daily-sub');
     if (nameEl) nameEl.textContent = chosen.name || ('#' + (idx + 1));
