@@ -24,23 +24,41 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #hud-frame::after { content: ''; position: absolute; inset: 1px; border-radius: 15px;
     background: rgba(9,16,30,.94); z-index: -1; }
 @keyframes hud-shift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-/* Все четыре элемента строго одинакового размера 46x46 */
-.hud-btn, #mode-indicator { width: 46px; height: 46px; min-width: 46px; min-height: 46px; flex: 0 0 46px; }
+/* Поповер громкости: выезжает из-под кнопки при удержании */
+#volume-popover { position: absolute; top: calc(100% + 10px); right: 96px; width: 190px; display: none;
+    flex-direction: column; gap: 8px; padding: 12px 14px; z-index: 30;
+    background: rgba(9,16,30,.96); border: 1px solid rgba(94,234,212,.5); border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 18px rgba(94,234,212,.15);
+    backdrop-filter: blur(14px); animation: vpIn .16s ease-out; }
+#volume-popover.show { display: flex; }
+@keyframes vpIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+#volume-popover::before { content: ''; position: absolute; top: -6px; right: 22px; width: 11px; height: 11px;
+    background: rgba(9,16,30,.96); border-left: 1px solid rgba(94,234,212,.5); border-top: 1px solid rgba(94,234,212,.5);
+    transform: rotate(45deg); }
+.vp-title { display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 11px;
+    letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; }
+#volume-popup-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
+/* Все элементы строго одинакового размера 40x40 (было 46 → −13%; иконки −15%) */
+.hud-btn, #mode-indicator { width: 40px; height: 40px; min-width: 40px; min-height: 40px; flex: 0 0 40px; }
 .hud-btn { display: flex; align-items: center; justify-content: center; padding: 0;
-    background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 10px;
-    color: #e6eef7; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
-.hud-btn .ic { width: 22px; height: 22px; }
-.hud-btn:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; }
+    background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 11px;
+    color: #e6eef7; cursor: pointer; transition: background .15s, border-color .15s, transform .1s, box-shadow .15s; }
+.hud-btn .ic { width: 18.7px; height: 18.7px; }   /* 22 × 0.85 */
+.hud-btn:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; box-shadow: 0 0 12px rgba(96,165,250,.45); }
 .hud-btn:active { transform: scale(.92); }
 .hud-btn:disabled { opacity: .4; cursor: not-allowed; }
+.hud-btn.muted { background: rgba(148,163,184,.16); border-color: rgba(148,163,184,.35); color: #94a3b8; }
+/* Тонкий разделитель между «игровыми» кнопками и прочими */
+.hud-sep { flex: 0 0 1px; align-self: stretch; margin: 8px 2px;
+    background: linear-gradient(180deg, transparent, rgba(96,165,250,.5), transparent); }
 #mode-indicator { display: flex; align-items: center; justify-content: center; position: relative;
     cursor: default; }
 /* Ромб, в котором пишем вид героя (куб / ракета / корабль) */
-.mode-diamond { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+.mode-diamond { width: 33px; height: 33px; display: flex; align-items: center; justify-content: center;
     background: rgba(0,255,255,.1); border: 2px solid currentColor; border-radius: 8px;
     transform: rotate(45deg); box-shadow: 0 0 14px currentColor, inset 0 0 12px rgba(0,255,255,.15);
     transition: border-color .2s, box-shadow .2s, background .2s; }
-.mode-diamond span { transform: rotate(-45deg); font-size: 9px; font-weight: 800;
+.mode-diamond span { transform: rotate(-45deg); font-size: 8px; font-weight: 800;
     letter-spacing: .5px; white-space: nowrap; text-shadow: 0 0 8px currentColor; }
 #replay-panel { position: absolute; top: 84px; right: 16px; width: 300px; z-index: 20; display: none;
     background: rgba(9,16,30,.95); border: 1px solid rgba(167,139,250,.4); border-radius: 12px;
@@ -230,8 +248,12 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
 
 /* Настройки и реплей — стеклянные панели */
 #settings,#replay-panel{border-radius:var(--radius);backdrop-filter:blur(14px) saturate(1.15)}
-#settings{padding:14px 16px}
-#settings .row{min-height:34px;padding:3px 0}
+#settings{padding:12px 16px 14px;min-width:248px;max-height:calc(100vh - 100px);overflow-y:auto;z-index:25;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05)}
+.set-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:9px;
+    color:var(--accent);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;
+    border-bottom:1px solid var(--line)}
+#settings .row{min-height:32px;padding:3px 0}
+#settings .row:last-child{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 #settings label{color:var(--muted);font-size:12px;letter-spacing:.2px;display:inline-flex;align-items:center;gap:7px}
 #settings button{display:inline-flex;align-items:center;justify-content:center;gap:6px;
     background:linear-gradient(180deg,#3b82f6,#2563eb);border:1px solid rgba(255,255,255,.15);
@@ -279,6 +301,10 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 #editor2-toolbar button .tb-label{font-size:9px;letter-spacing:.4px;color:var(--muted)}
 #editor2-toolbar .title{font-size:13px;letter-spacing:3px;text-transform:uppercase;
     color:var(--accent);text-shadow:0 0 14px rgba(94,234,212,.5)}
+/* Дополнительные инструменты — скрыты по умолчанию, выезжают по кнопке «ещё» */
+#e2-extra{display:flex;align-items:center;gap:5px;padding-left:6px;margin-left:2px;border-left:1px dashed var(--line)}
+#e2-extra.hidden{display:none}
+#e2-more.active{background:linear-gradient(180deg,rgba(94,234,212,.3),rgba(94,234,212,.12));border-color:var(--accent)}
 #editor2-tabs,#editor2-palette{backdrop-filter:blur(12px)}
 #editor2-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     min-width:58px;height:44px;border-radius:10px;transition:transform .14s,background .14s,border-color .14s}
@@ -322,10 +348,12 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 /* Узкие экраны: HUD компактнее, верхняя панель не наезжает */
 @media (max-width:520px){
   #ui{font-size:11px;padding:8px 10px;line-height:1.5}
-  #hud-frame{gap:6px;padding:5px 6px;top:6px}
-  .hud-btn,#mode-indicator{width:40px;height:40px;min-width:40px;min-height:40px;flex-basis:40px}
-  .mode-diamond{width:33px;height:33px}
-  .mode-diamond span{font-size:8px}
+  #hud-frame{gap:5px;padding:5px 6px;top:6px}
+  .hud-btn,#mode-indicator{width:36px;height:36px;min-width:36px;min-height:36px;flex-basis:36px}
+  .hud-btn .ic{width:17px;height:17px}
+  .hud-sep{margin:7px 1px}
+  .mode-diamond{width:30px;height:30px}
+  .mode-diamond span{font-size:7px}
 }
 
 /* ===== Финиш уровня: мягкий оверлей вместо резкого обрыва ===== */
@@ -384,6 +412,8 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   <symbol id="i-hud" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 9h6M7 12.5h10M7 16h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M9 20h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.2 8.2 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-editor" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 6.5l3 3M4 20h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c2 0 2-6 4-6s2 12 4 12 2-14 4-14 2 12 4 12 2-4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4 12 3-8 2 2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3h1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 3v6h9V3M7 21v-7h10v7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
@@ -407,9 +437,16 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 <div id="hud-frame">
     <button id="pause-btn" class="hud-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg></button>
     <button id="settings-btn" class="hud-btn" title="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
+    <button id="volume-btn" class="hud-btn" title="Звук вкл/выкл (удержать — уровень)"><svg class="ic"><use href="#i-sound"/></svg></button>
+    <button id="hud-editor-btn" class="hud-btn" title="Редактор"><svg class="ic"><use href="#i-editor"/></svg></button>
+    <span class="hud-sep"></span>
     <button id="replay-btn" class="hud-btn" title="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg></button>
     <div id="mode-indicator" title="Вид героя">
         <div class="mode-diamond"><span id="mode-icon-label">КУБ</span></div>
+    </div>
+    <div id="volume-popover">
+        <div class="vp-title"><svg class="ic sm"><use href="#i-sound"/></svg> Громкость</div>
+        <input id="volume-popup-range" type="range" min="0" max="1" step="0.01" value="0.7">
     </div>
 </div>
 <div id="gravity-indicator"><svg class="ic sm"><use href="#i-restart"/></svg> Гравитация перевёрнута</div>
@@ -482,6 +519,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     </div>
 </div>
 <div id="settings">
+    <div class="set-head"><svg class="ic sm"><use href="#i-settings"/></svg><span>Настройки</span></div>
     <div class="row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></div>
     <div class="row"><label for="offset">Сдвиг, мс</label><input id="offset" type="number" step="10" min="-500" max="500" value="0"></div>
     <div class="row"><label for="bpm-input">BPM</label><input id="bpm-input" type="number" min="80" max="200" step="1" value="128"><button id="bpm-detect" title="Определить BPM загруженного mp3"><svg class="ic sm"><use href="#i-search"/></svg></button></div>
@@ -497,7 +535,6 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     <div class="row"><label for="cam-zoom"><svg class="ic sm"><use href="#i-search"/></svg> Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
     <div class="row"><label for="cam-shake"><svg class="ic sm"><use href="#i-pulse"/></svg> Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
     <div class="row"><label for="skin-sel"><svg class="ic sm"><use href="#i-palette"/></svg> Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
-    <div class="row"><button id="editor-btn"><svg class="ic sm"><use href="#i-grid"/></svg> Редактор</button></div>
     <div class="row" id="daily-row"><button id="daily-btn" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></button></div>
     <div id="music-status"><svg class="ic sm"><use href="#i-music"/></svg> Проверка...</div>
 </div>
@@ -508,17 +545,20 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
         <button id="e2-undo" title="Отменить (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg><span class="tb-label">отм</span></button>
         <button id="e2-redo" title="Повторить (Ctrl+Shift+Z)"><svg class="ic"><use href="#i-redo"/></svg><span class="tb-label">повт</span></button>
         <button id="e2-gen" title="Сгенерировать уровень"><svg class="ic"><use href="#i-settings"/></svg><span class="tb-label">ген</span></button>
-        <button id="e2-snap" title="Привязка к сетке (I3)"><svg class="ic"><use href="#i-target"/></svg><span class="tb-label">снап</span></button>
-        <button id="e2-grid" title="Размер сетки: 0.25 / 0.5 / 1 бита (I3)"><svg class="ic"><use href="#i-grid"/></svg><span class="tb-label">сетка</span></button>
-        <button id="e2-copy" title="Копировать (Ctrl+C)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">коп</span></button>
-        <button id="e2-paste" title="Вставить (Ctrl+V)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">вст</span></button>
-        <button id="e2-loc" title="Локации и границы"><svg class="ic"><use href="#i-map"/></svg><span class="tb-label">лок</span></button>
-        <button id="e2-sound" title="Редактор звуков"><svg class="ic"><use href="#i-sound"/></svg><span class="tb-label">звук</span></button>
-        <button id="e2-wave" title="DAW: волна трека"><svg class="ic"><use href="#i-wave"/></svg><span class="tb-label">волна</span></button>
-        <button id="e2-tune" title="Авто-тюнинг сложности"><svg class="ic"><use href="#i-pulse"/></svg><span class="tb-label">тест</span></button>
         <button id="e2-save" title="Сохранить"><svg class="ic"><use href="#i-save"/></svg><span class="tb-label">сохр</span></button>
         <button id="e2-test" title="Тест уровня"><svg class="ic"><use href="#i-play"/></svg><span class="tb-label">тест</span></button>
+        <button id="e2-more" title="Дополнительно"><svg class="ic"><use href="#i-palette"/></svg><span class="tb-label">ещё</span></button>
         <button id="e2-exit" title="Выйти"><svg class="ic"><use href="#i-x"/></svg><span class="tb-label">вых</span></button>
+        <div id="e2-extra" class="hidden">
+            <button id="e2-snap" title="Привязка к сетке (I3)"><svg class="ic"><use href="#i-target"/></svg><span class="tb-label">снап</span></button>
+            <button id="e2-grid" title="Размер сетки: 0.25 / 0.5 / 1 бита (I3)"><svg class="ic"><use href="#i-grid"/></svg><span class="tb-label">сетка</span></button>
+            <button id="e2-copy" title="Копировать (Ctrl+C)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">коп</span></button>
+            <button id="e2-paste" title="Вставить (Ctrl+V)"><svg class="ic"><use href="#i-copy"/></svg><span class="tb-label">вст</span></button>
+            <button id="e2-loc" title="Локации и границы"><svg class="ic"><use href="#i-map"/></svg><span class="tb-label">лок</span></button>
+            <button id="e2-sound" title="Редактор звуков"><svg class="ic"><use href="#i-sound"/></svg><span class="tb-label">звук</span></button>
+            <button id="e2-wave" title="DAW: волна трека"><svg class="ic"><use href="#i-wave"/></svg><span class="tb-label">волна</span></button>
+            <button id="e2-tune" title="Авто-тюнинг сложности"><svg class="ic"><use href="#i-pulse"/></svg><span class="tb-label">тюн</span></button>
+        </div>
         <span class="title">Редактор</span>
     </div>
     <div id="editor2-canvas-wrap">
@@ -612,6 +652,8 @@ class MusicEngine {
         this.usingExternal = false;   // флаг: играет mp3 или процедурка
         this.activeMusicUrl = null;   // G2: какой URL сработал
         this.layerGain = null;
+        this.muted = false;           // глобальный mute (кнопка в HUD)
+        this.userVolume = 0.7;        // помним уровень, чтобы mute/unmute не терял его
         this.layerBase = { kick: 1, snare: 1, hihat: 1, bass: 1, lead: 1 };
         this.layerTimer = {};         // имя -> {untilBeat, target}
     }
@@ -619,7 +661,7 @@ class MusicEngine {
         if (this.ctx) return;
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.7;
+        this.master.gain.value = this.muted ? 0 : this.userVolume;
         this.comp = this.ctx.createDynamicsCompressor();
         this.comp.threshold.value = -20; this.comp.ratio.value = 6;
         this.analyser = this.ctx.createAnalyser();
@@ -643,7 +685,17 @@ class MusicEngine {
         if (this.ctx.state === 'suspended') await this.ctx.resume();
     }
     setBPM(bpm) { this.bpm = bpm; this.beatTime = 60 / bpm; }
-    setVolume(v) { if (this.master) this.master.gain.value = Math.max(0, Math.min(1, v)); }
+    setVolume(v) {
+        this.userVolume = Math.max(0, Math.min(1, Number(v) || 0));
+        this.applyMaster();
+    }
+    setMuted(m) {
+        this.muted = !!m;
+        this.applyMaster();
+    }
+    applyMaster() {
+        if (this.master) this.master.gain.value = this.muted ? 0 : this.userVolume;
+    }
     buildPeaks(buffer) {
         const ch = buffer.getChannelData(0), sr = buffer.sampleRate;
         const col = Math.max(1, Math.floor(sr * 0.02));
@@ -684,6 +736,8 @@ class MusicEngine {
         CONFIG.BPM = bpm; CONFIG.speed = CONFIG.pixelsPerBeat * bpm / 60;
         this.setBPM(bpm);
         this.setVolume(cfg.master === undefined ? 0.8 : cfg.master);
+        // mute — пользовательский выбор, конфиг его не сбрасывает
+        this.applyMaster();
         for (const k of Object.keys(this.layerBase)) {
             const v = cfg.layers && cfg.layers[k] !== undefined ? cfg.layers[k] : 1;
             this.setLayerGain(k, v);
@@ -1081,6 +1135,17 @@ function setPauseIcon(playing) {
     pauseBtn.title = playing ? 'Продолжить (Esc)' : 'Пауза / Продолжить (Esc)';
 }
 const settingsBtn = document.getElementById('settings-btn');
+const volumeBtn = document.getElementById('volume-btn');
+const volumePopover = document.getElementById('volume-popover');
+const volumePopupRange = document.getElementById('volume-popup-range');
+const hudEditorBtn = document.getElementById('hud-editor-btn');
+// Единое закрытие меню настроек (используется и вводом, и редактором)
+function closeSettings() {
+    if (settingsEl) settingsEl.classList.remove('open');
+    document.body.classList.remove('settings-open');
+    if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
+    if (settingsBtn) settingsBtn.style.borderColor = '';
+}
 function iconMarkup(ico) {
     if (!ico) return '';
     if (ico.startsWith('t-')) return `<span class="letter-ico">${ico.slice(2)}</span>`;
@@ -1147,7 +1212,6 @@ const offsetInput = document.getElementById('offset');
 const bpmInput = document.getElementById('bpm-input');
 const modeIndicatorEl = document.getElementById('mode-indicator');
 const gravityIndicatorEl = document.getElementById('gravity-indicator');
-const editorBtn = document.getElementById('editor-btn');
 const editor = document.getElementById('editor');
 const settingsEl = document.getElementById('settings');
 const portalModeSel = document.getElementById('portal-mode');
@@ -1613,7 +1677,7 @@ let screenShake = 0;
 let bloomEnabled = true;
 // Чек-лист: на слабых устройствах свечение новых объектов отключаем
 let glowEnabled = !(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
-volumeInput.addEventListener('input', () => music.setVolume(parseFloat(volumeInput.value)));
+// Обработчик громкости перенесён в 05-input (единая логика mute/ползунка)
 bpmInput.addEventListener('change', () => {
     if (isRunning) {
         bpmInput.value = CONFIG.BPM;
@@ -1740,19 +1804,18 @@ const LEVEL_DATA = {
     locations: LOCATION_PRESETS.map(l => ({ ...l })),
     objects: [
     // === РАЗДЕЛ 1: куб, ряды шипов и мелкие шипы (как на фото) ===
+    // БАГ 2: шипы разнесены на 1,7 бита (350 px) — прыжок с «кузнечиком» летит
+    // ~319 px, прежние пары с шагом 200 px убивали приземлением на второй шип.
     { type: 'spike',       beat: 3 },
-    { type: 'spike',       beat: 4 },
-    { type: 'spike_small', beat: 6 },
+    { type: 'spike',       beat: 4.75 },
     { type: 'spike_small', beat: 6.5 },
-    { type: 'spike_small', beat: 7 },
-    { type: 'orb',         beat: 8,  color: 'yellow', y: 150 },
-    { type: 'spike',       beat: 10 },
+    { type: 'spike',       beat: 8.25 },
+    { type: 'orb',         beat: 9.5,  color: 'yellow', y: 150 },
     { type: 'spike_small', beat: 11 },
-    { type: 'spike_small', beat: 11.5 },
-    { type: 'spike',       beat: 13 },
-    { type: 'block',       beat: 14, height: 2 },
-    { type: 'block',       beat: 15, height: 3 },
-    { type: 'orb',         beat: 17, color: 'blue', y: 200 },
+    { type: 'spike',       beat: 12.75 },
+    { type: 'spike_small', beat: 14.5 },
+    { type: 'block',       beat: 16, height: 2 },
+    { type: 'orb',         beat: 17.5, color: 'blue', y: 200 },
     // === РАЗДЕЛ 2: склоны, пэд, башни ===
     { type: 'slope',       beat: 19, dir: 'up',   height: 2 },
     { type: 'slope',       beat: 21, dir: 'down', height: 2 },
@@ -1760,8 +1823,7 @@ const LEVEL_DATA = {
     { type: 'block',       beat: 25, height: 4 },
     { type: 'block',       beat: 26, height: 4 },
     { type: 'spike_small', beat: 27.5 },
-    { type: 'spike_small', beat: 28 },
-    { type: 'spike_small', beat: 28.5 },
+    { type: 'spike_small', beat: 29.25 },
     { type: 'orb',         beat: 30, color: 'red', y: 120 },
     // === РАЗДЕЛ 3: портал в корабль, поток шипов ===
     { type: 'portal',      beat: 32, mode: 'ship' },
@@ -1930,6 +1992,59 @@ function normalizeObject(raw) {
             o.opacity = Math.min(1, Math.max(0, Number(raw.opacity) || 0.85));
             o.w = (o.toBeat - raw.beat) * ppb;
             break;
+        // БАГ 3: новые типы из палитры редактора. Раньше попадали в default →
+        // implemented=false и console.warn, поэтому ставились, но не появлялись.
+        case 'gear': { // шестерня: круглая коллизия как у пилы, но крупнее
+            o.radius = unit * (Number(raw.r) || 2);
+            o.w = o.h = o.radius * 2;
+            o.rotSpeed = Number(raw.rotSpeed) || 1.4;
+            o.rot = 0;
+            break;
+        }
+        case 'chain_saw': { // цепь от потолка + пила на конце, качание по синусу
+            o.radius = unit * (Number(raw.r) || 0.9);
+            o.w = o.h = o.radius * 2;
+            o.swingAmp = Number(raw.swingAmp) || 40;
+            o.swingSpeed = Number(raw.swingSpeed) || 2;
+            o.rot = 0;
+            break;
+        }
+        case 'chain_block': { // цепь + блок с шипом снизу, то же качание
+            o.w = unit * (Number(raw.w) || 1);
+            o.h = unit * (Number(raw.h) || 1);
+            o.swingAmp = Number(raw.swingAmp) || 40;
+            o.swingSpeed = Number(raw.swingSpeed) || 2;
+            break;
+        }
+        case 'enemy': { // враг на ножке, hp:1, сбивается прыжком сверху
+            o.w = unit * 0.9; o.h = unit * 1.3;
+            o.hp = Math.max(1, Number(raw.hp) || 1);
+            o.alive = true;
+            break;
+        }
+        case 'spike_carpet': { // сплошные шипы от fromBeat до toBeat по низу
+            o.implemented = true;
+            const fb = Number(raw.fromBeat !== undefined ? raw.fromBeat : raw.beat);
+            const tb = Number(raw.toBeat !== undefined ? raw.toBeat : fb + 2);
+            o.beat = fb; o.fromBeat = fb; o.toBeat = Math.max(tb, fb + 0.5);
+            o.x = fb * ppb;
+            o.w = (o.toBeat - fb) * ppb;
+            o.h = unit * 0.5;
+            break;
+        }
+        case 'arrow_block': { // блок с остриём в одну из 4 сторон
+            o.implemented = true;
+            o.w = unit; o.h = unit;
+            o.dir = raw.dir === 'down' || raw.dir === 'left' || raw.dir === 'right' ? raw.dir : 'up';
+            break;
+        }
+        case 'prefab_stairs': case 'prefab_terrace': case 'prefab_well': {
+            // Префаб уже разворачивается в platform в e2PlaceAt; если объект попал
+            // сюда (импорт/старый уровень), расширяем его в те же платформы.
+            o.implemented = false; // сам контейнер не материальный
+            o.w = unit * 5; o.h = unit * 8;
+            break;
+        }
         case 'boss':
             o.implemented = false;
             o.bars = Math.max(1, Number(raw.bars) || 8);
@@ -2498,10 +2613,17 @@ startBtn.addEventListener('click', async () => {
     resetPlayer();
     startBtn.style.display = 'none';
     if (pauseActions) pauseActions.classList.remove('show');
-    await music.resume();
-    const chain = await music.loadExternalChain(CONFIG.musicUrls);
-    updateMusicStatus(music.usingExternal, chain);
-    startRun(0);
+    // БАГ 1: старт по жесту — процедурная музыка играет сразу, без ожидания mp3.
+    // Внешний mp3 (jsDelivr/GitHub) отдавал ERR_ABORTED и давал ~9 с пустого экрана.
+    // Догружаем его в фоне; смена статуса обновит HUD, когда сеть ответит.
+    (async () => {
+        await music.resume();
+        startRun(0);
+        try {
+            const chain = await music.loadExternalChain(CONFIG.musicUrls);
+            updateMusicStatus(music.usingExternal, chain);
+        } catch (e) { /* сеть недоступна — остаётся процедурная музыка */ }
+    })();
 });
 if (pauseBtn) pauseBtn.addEventListener('click', () => { togglePause(); });
 if (hudToggle) {
@@ -2513,15 +2635,76 @@ if (hudToggle) {
         try { localStorage.setItem('gd_hud_visible', hudToggle.checked ? '1' : '0'); } catch(e){}
     });
 }
+// Синхронизация состояния звука (кнопка + оба ползунка)
+function syncVolumeUI() {
+    const v = music.userVolume;
+    if (volumeInput && Number(volumeInput.value) !== v) volumeInput.value = v;
+    if (volumePopupRange && Number(volumePopupRange.value) !== v) volumePopupRange.value = v;
+    if (volumeBtn) {
+        setButtonContent(volumeBtn, music.muted ? 'i-mute' : 'i-sound', music.muted ? 'Включить звук' : 'Выключить звук');
+        volumeBtn.classList.toggle('muted', music.muted);
+        volumeBtn.title = music.muted ? 'Звук выключен — нажмите, чтобы включить' : 'Звук включён — нажмите, чтобы выключить';
+    }
+}
+function setVolumeFromUI(v) {
+    music.setVolume(v);
+    if (music.muted && music.userVolume > 0) music.setMuted(false); // пользователь поднял громкость — включаем звук
+    syncVolumeUI();
+}
+if (volumeInput) volumeInput.addEventListener('input', () => setVolumeFromUI(parseFloat(volumeInput.value)));
+if (volumePopupRange) volumePopupRange.addEventListener('input', () => setVolumeFromUI(parseFloat(volumePopupRange.value)));
+
+// Кнопка звука: короткий тап — mute/вкл, удержание — поповер с ползунком
+let volHoldTimer = null, volLongPress = false;
+function hideVolumePopover() { if (volumePopover) volumePopover.classList.remove('show'); }
+if (volumeBtn) {
+    volumeBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        volLongPress = false;
+        volHoldTimer = setTimeout(() => {
+            volLongPress = true;
+            syncVolumeUI();
+            if (volumePopover) volumePopover.classList.add('show');
+        }, 420);
+    });
+    const onVolEnd = (e) => {
+        if (volHoldTimer) { clearTimeout(volHoldTimer); volHoldTimer = null; }
+        if (volLongPress) { volLongPress = false; return; } // удержание — поповер уже открыт
+        hideVolumePopover();
+        music.setMuted(!music.muted);
+        syncVolumeUI();
+    };
+    volumeBtn.addEventListener('pointerup', onVolEnd);
+    volumeBtn.addEventListener('pointercancel', () => { if (volHoldTimer) { clearTimeout(volHoldTimer); volHoldTimer = null; } volLongPress = false; });
+    volumeBtn.addEventListener('pointerleave', () => { if (volHoldTimer) { clearTimeout(volHoldTimer); volHoldTimer = null; } });
+}
+// Клик вне поповера — закрыть
+document.addEventListener('pointerdown', (e) => {
+    if (!volumePopover || !volumePopover.classList.contains('show')) return;
+    if (volumePopover.contains(e.target) || (volumeBtn && volumeBtn.contains(e.target))) return;
+    hideVolumePopover();
+}, true);
+syncVolumeUI();
+
+// Кнопка редактора в верхней рамке
+if (hudEditorBtn) hudEditorBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    closeSettings();
+    if (typeof openEditor2 === 'function') openEditor2();
+});
+
 if (settingsBtn) settingsBtn.addEventListener('click', () => {
-    const open = settingsEl.classList.toggle('open');
+    const open = !settingsEl.classList.contains('open');
     document.body.classList.toggle('settings-open', open);
+    settingsEl.classList.toggle('open', open);
     setButtonContent(settingsBtn, open ? 'i-x' : 'i-settings', open ? 'Закрыть' : 'Настройки');
     settingsBtn.style.borderColor = open ? '#60a5fa' : '';
+    if (open) hideVolumePopover();
     if (open && !paused && isRunning) pauseGame();
 });
-if (pauseResumeBtn) pauseResumeBtn.addEventListener('click', () => { resumeFromPause(); });
+if (pauseResumeBtn) pauseResumeBtn.addEventListener('click', () => { closeSettings(); resumeFromPause(); });
 if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', () => {
+    closeSettings();
     if (pauseActions) pauseActions.classList.remove('show');
     setPauseIcon(false);
     paused = false;
@@ -2575,12 +2758,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') return;
     if (editor && editor.classList.contains('active')) return;
     e.preventDefault();
-    if (settingsEl && settingsEl.classList.contains('open')) {
-        settingsEl.classList.remove('open');
-        document.body.classList.remove('settings-open');
-        if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
-        return;
-    }
+    if (settingsEl && settingsEl.classList.contains('open')) { closeSettings(); return; }
+    hideVolumePopover();
     togglePause();
 });
 
@@ -2810,6 +2989,29 @@ function checkCollisions(dt) {
             const ddx = ppx - scx, ddy = ppy - scy;
             if (ddx*ddx + ddy*ddy < (obj.radius + Math.min(pw,ph)/2)*(obj.radius + Math.min(pw,ph)/2)) { die('saw'); return; }
             continue;
+        }
+        // БАГ 3: новые опасности из палитры. Круглая коллизия у gear и chain_saw,
+        // качание chain_* задаётся в рендере по аудио-времени (без setTimeout).
+        if (obj.type === 'gear' || obj.type === 'chain_saw') {
+            const gcx = obj.x + obj.w/2, gcy = obj.y + obj.h/2;
+            const ppx = px + pw/2, ppy = py + ph/2;
+            const ddx = ppx - gcx, ddy = ppy - gcy;
+            const rr = (obj.radius || obj.w/2) + Math.min(pw,ph)/2;
+            if (ddx*ddx + ddy*ddy < rr*rr) { die(obj.type); return; }
+            continue;
+        }
+        if (obj.type === 'chain_block' || obj.type === 'arrow_block' || obj.type === 'spike_carpet') {
+            die(obj.type); return;
+        }
+        if (obj.type === 'enemy') {
+            // Сбивается прыжком сверху: контакт сверху + нисходящая скорость = убийство.
+            if (player.vy < 0 && py + ph - obj.y < obj.h * 0.5) {
+                obj.alive = false; obj.implemented = false;
+                player.vy = CONFIG.jumpImpulse * 0.6;
+                music.sfx('jump'); scoreRhythm();
+                continue;
+            }
+            die('enemy'); return;
         }
         if (obj.type === 'floor' || obj.type === 'ceiling') {
             const top = obj.y + obj.h;
@@ -3436,6 +3638,76 @@ function render() {
             ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, rr * 0.25, 0, Math.PI*2);
             ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.stroke(); ctx.restore();
+        } else if (obj.type === 'gear' || obj.type === 'chain_saw') {
+            // БАГ 3: шестерня и пила на цепи. Качание — sin от игрового времени (beat),
+            // без performance.now/setTimeout (инвариант единого времени).
+            const isSaw = obj.type === 'chain_saw';
+            const beat = music.getBeatFloat();
+            const swing = isSaw ? Math.sin(beat * (obj.swingSpeed || 2) * Math.PI * 2) * (obj.swingAmp || 40) : 0;
+            const rr = obj.radius || obj.w/2;
+            const scx = sx + obj.w/2 + swing, scy = sy + obj.h/2;
+            if (isSaw) { // цепь от потолка
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([3,3]);
+                ctx.beginPath(); ctx.moveTo(sx + obj.w/2, camY + 8); ctx.lineTo(scx, scy); ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            obj.rot = (obj.rot || 0) + 0.02 * (obj.rotSpeed || (isSaw ? 2 : 1.4));
+            ctx.save(); ctx.translate(scx, scy); ctx.rotate(obj.rot);
+            ctx.fillStyle = isSaw ? '#94a3b8' : '#64748b';
+            ctx.strokeStyle = isSaw ? '#ef4444' : '#f59e0b'; ctx.lineWidth = 2;
+            ctx.shadowBlur = 10; ctx.shadowColor = ctx.strokeStyle;
+            ctx.beginPath();
+            const teeth = isSaw ? 12 : 10;
+            for (let i = 0; i < teeth * 2; i++) {
+                const a = i * Math.PI / teeth, rad = i % 2 ? rr : rr * (isSaw ? 0.75 : 0.85);
+                ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, rr * 0.25, 0, Math.PI*2);
+            ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.stroke(); ctx.restore();
+        } else if (obj.type === 'chain_block') {
+            const beat = music.getBeatFloat();
+            const swing = Math.sin(beat * (obj.swingSpeed || 2) * Math.PI * 2) * (obj.swingAmp || 40);
+            const bx = sx + obj.w/2 + swing;
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([3,3]);
+            ctx.beginPath(); ctx.moveTo(sx + obj.w/2, camY + 8); ctx.lineTo(bx, sy); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#475569'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+            ctx.fillRect(bx - obj.w/2, sy, obj.w, obj.h); ctx.strokeRect(bx - obj.w/2, sy, obj.w, obj.h);
+            ctx.fillStyle = '#ef4444'; // шип снизу
+            ctx.beginPath(); ctx.moveTo(bx, sy + obj.h); ctx.lineTo(bx + obj.w/2, sy);
+            ctx.lineTo(bx - obj.w/2, sy); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        } else if (obj.type === 'spike_carpet') {
+            // сплошная полоса шипов по низу
+            ctx.fillStyle = '#ef4444'; neonLine(ctx, '#fca5a5', fx.beatPulse, 1.5);
+            const n = Math.max(1, Math.round(obj.w / (CONFIG.blockUnit * 0.5)));
+            for (let i = 0; i < n; i++) {
+                const x0 = sx + i * obj.w / n;
+                ctx.beginPath(); ctx.moveTo(x0, sy + obj.h); ctx.lineTo(x0 + obj.w/(n*2), sy);
+                ctx.lineTo(x0 + obj.w/n, sy + obj.h); ctx.closePath(); ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+        } else if (obj.type === 'arrow_block') {
+            // блок с остриём в сторону dir
+            ctx.fillStyle = '#475569'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+            ctx.fillRect(sx, sy, obj.w, obj.h); ctx.strokeRect(sx, sy, obj.w, obj.h);
+            const cx = sx + obj.w/2, cy = sy + obj.h/2, t = Math.min(obj.w, obj.h) * 0.7;
+            ctx.fillStyle = '#ef4444'; ctx.beginPath();
+            if (obj.dir === 'up') { ctx.moveTo(cx, cy - t); ctx.lineTo(cx + t/2, cy + t/2); ctx.lineTo(cx - t/2, cy + t/2); }
+            else if (obj.dir === 'down') { ctx.moveTo(cx, cy + t); ctx.lineTo(cx + t/2, cy - t/2); ctx.lineTo(cx - t/2, cy - t/2); }
+            else if (obj.dir === 'left') { ctx.moveTo(cx - t, cy); ctx.lineTo(cx + t/2, cy + t/2); ctx.lineTo(cx + t/2, cy - t/2); }
+            else { ctx.moveTo(cx + t, cy); ctx.lineTo(cx - t/2, cy + t/2); ctx.lineTo(cx - t/2, cy - t/2); }
+            ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        } else if (obj.type === 'enemy') {
+            if (obj.alive !== false) {
+                ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2;
+                ctx.shadowBlur = 10; ctx.shadowColor = '#a855f7';
+                ctx.fillRect(sx, sy, obj.w, obj.h); ctx.strokeRect(sx, sy, obj.w, obj.h);
+                ctx.fillStyle = '#1e293b'; // глаза
+                ctx.fillRect(sx + obj.w*0.2, sy + obj.h*0.2, obj.w*0.2, obj.h*0.12);
+                ctx.fillRect(sx + obj.w*0.6, sy + obj.h*0.2, obj.w*0.2, obj.h*0.12);
+                ctx.shadowBlur = 0;
+            }
         } else if (obj.type === 'floor' || obj.type === 'ceiling') {
             const fc = obj.type === 'floor' ? '#3b82f6' : '#f472b6';
             ctx.fillStyle = fc + '88'; ctx.fillRect(sx, sy, obj.w, obj.h);
@@ -4109,6 +4381,13 @@ const OBJECT_CATALOG = {
         { type: 'spike_small',ico: 'i-warning', label: 'Малый',   defaults: {} },
         { type: 'spike_chain',ico: 'i-warning', label: 'На цепи', defaults: {} },
         { type: 'saw',        ico: 'i-warning', label: 'Пила',    defaults: { r: 1, rotSpeed: 2 } },
+        // БАГ 3: типы, которые раньше были в палитре пустышками
+        { type: 'gear',         ico: 'i-chip',    label: 'Шестерня', defaults: { r: 2, rotSpeed: 1.4 } },
+        { type: 'chain_saw',    ico: 'i-warning', label: 'Пила на цепи', defaults: { r: 0.9, swingAmp: 40, swingSpeed: 2 } },
+        { type: 'chain_block',  ico: 'i-grid',    label: 'Блок на цепи', defaults: { swingAmp: 40, swingSpeed: 2 } },
+        { type: 'enemy',        ico: 'i-target',  label: 'Враг',   defaults: { hp: 1 } },
+        { type: 'spike_carpet', ico: 'i-warning', label: 'Шип.ковёр', defaults: { toBeat: 4 } },
+        { type: 'arrow_block',  ico: 'i-bolt',    label: 'Остриё', defaults: { dir: 'up' } },
     ]},
     secret: { ico: 'i-star', label: 'Секреты', items: [
         { type: 'secret',     ico: 'i-star', label: 'Секрет', defaults: {} },
@@ -4175,7 +4454,7 @@ const editor2State = {
     longPress: null,    // шаг 8: {id,x,y,idx} для long-press
     ghost: null,        // {wx,wy} для превью
     lastAutosave: 0,
-    showWave: true,     // #14: таймлайн-DAW — показывать волну
+    showWave: false,    // #14: волна выключена по умолчанию — включается кнопкой в «дополнительно»
 };
 let testingFromEditor = false; // шаг 6: тест запущен из редактора
 let lastBlindZone = null;   // #13: звуковой telegraph слепых зон
@@ -4241,8 +4520,7 @@ function openEditor2() {
     if (!root) return;
     editor2State.open = true;
     root.classList.add('active');
-    document.getElementById('settings').classList.remove('open');
-    if (settingsBtn) setButtonContent(settingsBtn, 'i-settings', 'Настройки');
+    if (typeof closeSettings === 'function') closeSettings();
     if (isRunning) { music.stop(); isRunning = false; }
     const startBtnEl = document.getElementById('start-btn');
     if (startBtnEl) startBtnEl.style.display = 'none';
@@ -5031,6 +5309,8 @@ function e2PlaceAt(item, beat, y) {
     }
     const o = Object.assign({ type: item.type, beat, y }, JSON.parse(JSON.stringify(item.defaults)));
     if (item.type === 'gravity') o.toBeat = beat + (item.defaults.toBeat || 4);
+    // БАГ 3: toBeat у зон отсчитывается от бита установки, иначе ковёр уедет в начало уровня.
+    if (item.type === 'spike_carpet') o.toBeat = beat + (item.defaults.toBeat || 4);
     if (item.type === 'coin' || item.type === 'relic' || item.type === 'ring') o.id = ++uidCounter;
     if (item.type === 'coin') o.artId = item.defaults.artId || 1;
     e2PushUndo({ action: 'place', obj: JSON.parse(JSON.stringify(o)), index: currentLevelData.objects.length });
@@ -5085,7 +5365,20 @@ function maybeAutosave() {
     bind('e2-paste', e2Paste);
     bind('e2-loc', toggleE2Locations);
     bind('e2-sound', toggleE2Sound);
-    bind('e2-wave', () => { editor2State.showWave = !editor2State.showWave; e2Draw(); });
+    bind('e2-wave', () => {
+        editor2State.showWave = !editor2State.showWave;
+        const wb = document.getElementById('e2-wave');
+        if (wb) wb.classList.toggle('active', editor2State.showWave);
+        e2Draw();
+    });
+    // «Дополнительно» — показать/скрыть второстепенные инструменты
+    bind('e2-more', () => {
+        const extra = document.getElementById('e2-extra');
+        const mb = document.getElementById('e2-more');
+        if (!extra) return;
+        const showing = extra.classList.toggle('hidden') === false;
+        if (mb) mb.classList.toggle('active', showing);
+    });
     bind('e2-tune', () => {
         const r = analyzeDifficulty();
         const bad = r.filter(s => s.verdict !== 'ok').length;
@@ -5385,13 +5678,7 @@ function drawEditorOverlay(groundY) {
     }
 }
 
-editorBtn.addEventListener('click', () => {
-    editor.classList.toggle('active');
-    if (editor.classList.contains('active')) {
-        editorCamX = Math.max(0, player.x - window.innerWidth * 0.3);
-        updateObjectList();
-    }
-});
+// Старый обработчик '#editor-btn' удалён: кнопка перенесена в HUD (#hud-editor-btn → openEditor2).
 document.getElementById('close-editor').addEventListener('click', () => editor.classList.remove('active'));
 document.getElementById('clear-level').addEventListener('click', () => {
     if (confirm('Очистить весь уровень?')) {
