@@ -1930,6 +1930,7 @@ let player = {
     invulnUntil: 0, slowUntil: 0, slowCharged: false,
     activeBuffs: newBuffs(),
     trail: [], rotation: 0, visualRotation: 0, comboJumps: 0,
+    snakeTrail: [], // Skin Rush ship: сегменты «змеи» за ракетой
     // P0: состояние новых режимов
     holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
 };
@@ -2040,6 +2041,7 @@ function setMode(newMode) {
     player.holding = false;
     player.grounded = newMode !== 'ship' && newMode !== 'ufo' && newMode !== 'wave' && newMode !== 'swing' && newMode !== 'robot';
     player.trail.length = 0;
+    player.snakeTrail.length = 0;
     player.rotation = 0;
     // P0: состояние новых режимов
     player.holdStart = 0;        // robot — начало удержания
@@ -2085,6 +2087,7 @@ function resetPlayer(fromBeat = 0, snapshot = null) {
     player.dual = false; // K1
     player.alive = true;
     player.trail.length = 0;
+    player.snakeTrail.length = 0;
     player.rotation = 0;
     player.visualRotation = 0;
     screenShake = 0;
@@ -2541,10 +2544,21 @@ function updatePlayerPhysics(dt) {
             if (player.vy > 0) player.vy = 0;
         }
         player.grounded = player.y <= 0.5;
-        player.rotation = Math.max(-1, Math.min(1, player.vy / CONFIG.shipMaxV)) * 0.5;
+        // SKIN RUSH ship: наклон = clamp(vy / maxV) * 0.5. У нас player.y — высота над
+        // землёй (vy > 0 = вверх), поэтому знак инвертируем, чтобы нос ракеты
+        // смотрел вверх при наборе высоты, как в референсе (там y — экранный, вниз).
+        player.rotation = -Math.max(-1, Math.min(1, player.vy / CONFIG.shipMaxV)) * 0.5;
         if (player.holding) {
+            // Выхлоп позади ракеты: 2 частицы/кадр, магента, влево от носа (как в SR).
             for (let i = 0; i < 2; i++) spawnP(player.x - cameraX - player.w / 2, gy - player.y - player.h / 2 + rand(-3, 3), rand(-220, -150), rand(-15, 15), '#f0f', rand(0.2, 0.4), rand(2, 4));
         }
+        // «Змей» (ракета Skin Rush): пока летим, за носом тянется цепочка
+        // сегментов-призраков; она повторяет траекторию и затухает к хвосту.
+        if (!player.snakeTrail) player.snakeTrail = [];
+        player.snakeTrail.push({ x: player.x, y: player.y, life: 1 });
+        if (player.snakeTrail.length > 16) player.snakeTrail.shift();
+        for (const s of player.snakeTrail) s.life -= dt * 2.2;
+        while (player.snakeTrail.length && player.snakeTrail[0].life <= 0) player.snakeTrail.shift();
 
     } else if (player.mode === 'ball') {
         player.vy -= CONFIG.gravity * player.gravityDir * slowMul * dt;
@@ -2746,6 +2760,7 @@ function die(reason = 'spike') {
     if (pauseActions) pauseActions.classList.remove('show');
     setPauseIcon(false);
     player.holding = false;
+    player.snakeTrail.length = 0; // «змей» ракеты не висит после смерти
     music.stop();
     music.sfx('death');
     music.stingerDeath();
@@ -3506,6 +3521,42 @@ function drawPlayer(groundY, camX) {
     const size = player.w;
     const color = playerColor();
 
+    // Skin Rush «змей»: светящаяся цепочка сегментов за ракетой. Каждый сегмент —
+    // уменьшающийся ромб/капля, цвет по режиму (магента), затухает к хвосту.
+    if (player.mode === 'ship' && player.snakeTrail && player.snakeTrail.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // Сначала — сплошная светящаяся нить по центрам сегментов.
+        for (let i = 1; i < player.snakeTrail.length; i++) {
+            const a = player.snakeTrail[i - 1], b = player.snakeTrail[i];
+            const ax = a.x - camX + size / 2, ay = groundY - a.y - player.h / 2;
+            const bx = b.x - camX + size / 2, by = groundY - b.y - player.h / 2;
+            const seg = i / player.snakeTrail.length;
+            ctx.globalAlpha = b.life * seg * 0.85;
+            ctx.strokeStyle = '#ff00ff';
+            ctx.shadowBlur = 18; ctx.shadowColor = '#ff00ff';
+            ctx.lineWidth = Math.max(1, 6 * b.life * seg);
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        // Затем — сами «чешуйки»: ромбы вдоль хвоста.
+        for (let i = 0; i < player.snakeTrail.length; i++) {
+            const t = player.snakeTrail[i];
+            const tx = t.x - camX + size / 2;
+            const ty = groundY - t.y - player.h / 2;
+            const seg = i / player.snakeTrail.length;
+            const r = size * 0.34 * t.life * (0.4 + 0.6 * seg);
+            ctx.globalAlpha = t.life * seg * 0.9;
+            ctx.fillStyle = i % 2 ? '#ff66ff' : '#ff00ff';
+            ctx.shadowBlur = 16; ctx.shadowColor = '#ff00ff';
+            ctx.beginPath();
+            ctx.moveTo(tx + r, ty);
+            ctx.lineTo(tx, ty - r * 0.7);
+            ctx.lineTo(tx - r, ty);
+            ctx.lineTo(tx, ty + r * 0.7);
+            ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
     // Сплошная светящаяся дуга-линия за кубом (как в оригинале):
     // соединяем-points трейла в единую линию, толщина и прозрачность убывают к хвосту.
     if (player.trail.length > 1) {
