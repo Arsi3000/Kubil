@@ -4939,7 +4939,7 @@ const PHOTO_REMOTE_URL = PHOTO_URLS['ПУСТЫЕЯ'];
 // ============================================================
 
 const _PHOTO = {
-    w: 512, h: 288,
+    w: 800, h: 450,
     loaded: false,
     plateImg: null,              // процедурная пластина (запасная, общая)
     photoImg: null,              // последнее загруженное фото (для диагностики)
@@ -5066,20 +5066,7 @@ function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
     const vig = tg.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
     vig.addColorStop(0, '#0000'); vig.addColorStop(1, '#0009');
     tg.fillStyle = vig; tg.fillRect(0, 0, W, H);
-    // Бесшовная плитка: исходная пластина + её зеркальное отражение.
-    // Правый край A совпадает с левым краем отражения, поэтому при укладке
-    // подряд швов не видно. Рисуем плитку ОДНОЙ картинкой и без перекрытий:
-    // раньше 4 тайла с alpha накладывались друг на друга и давали светлые
-    // вертикальные полосы на стыках.
-    const tile = document.createElement('canvas');
-    tile.width = W * 2; tile.height = H;
-    const tg2 = tile.getContext('2d');
-    tg2.drawImage(tint, 0, 0);
-    tg2.save(); tg2.translate(W * 2, 0); tg2.scale(-1, 1);
-    tg2.drawImage(tint, 0, 0);
-    tg2.restore();
-
-    v = { canvas: tint, tile: tile, tileW: W * 2, key };
+    v = { canvas: tint, key };
     if (Object.keys(_PHOTO.cache).length > 8) _PHOTO.cache = Object.create(null);
     _PHOTO.cache[key] = v;
     return v;
@@ -5211,26 +5198,23 @@ function drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, nowMs) {
     _photoTick(nowMs, variant.key, variant);
     const par = _PHOTO.parallax;
     const srcW = _PHOTO.w, srcH = _PHOTO.h;
-    // Масштабируем плитку по ширине экрана, сохраняя пропорции и покрывая groundY.
-    const scale = Math.max(w / srcW, groundY / srcH);
+    // Одна плита на кадр, БЕЗ повторов. Раньше фон укладывался тайлами
+    // «A | отражение(A)»: на узком экране граница отражения попадала в кадр и
+    // читалась как вертикальная полоса, режущая фактуру. Параллакс у нас
+    // маленький (0.15), запаса по краям хватает — тайлинг просто не нужен.
+    let scale = groundY / srcH;                       // покрыть высоту до земли
+    const minW = w * 1.6;                             // запас на сдвиг параллакса
+    if (srcW * scale < minW) scale = minW / srcW;
     const dw = srcW * scale, dh = srcH * scale;
-    const tileW = dw * 2;
-    const off = -(((cameraX * par) % tileW) + tileW) % tileW;
+    const spare = Math.max(0, dw - w);
+    const off = -(((cameraX * par) % (spare || 1)) + (spare || 1)) % (spare || 1);
     const dy = (groundY - dh) * 0.35 + camY * par * 0.25;
-    // Зеркальная укладка: A | отражение(A) | A | ... Стык получается
-    // непрерывным по построению (правый край совпадает с левым краем
-    // отражения), поэтому вертикальных швов при параллаксе не видно.
-    // Раньше два одинаковых тайла подряд давали заметную полосу на стыке.
     const draw = (v, alpha) => {
         if (!v) return;
-        const src = v.tile || v.canvas;
-        const sw = v.tileW || src.width;
+        const src = v.canvas || v.tile;
+        if (!src) return;
         ctx.globalAlpha = alpha;
-        // Укладка без перекрытий: тайлы стыкуются точно, полос не возникает.
-        for (let tx = off; tx < w; tx += tileW) {
-            ctx.drawImage(src, tx, dy, tileW, dh);
-        }
-        if (off > 0) ctx.drawImage(src, off - tileW, dy, tileW, dh);
+        ctx.drawImage(src, off, dy, dw, dh);
     };
     if (_photoPrev && _photoMix < 1) {
         draw(_photoPrev, 0.85 * (1 - _photoMix));
