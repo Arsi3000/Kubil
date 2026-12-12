@@ -3740,9 +3740,110 @@ function update(dt) {
 }
 
 // ============================================================
+//  ПЛАН 6 / Этап 1: кэш статики (сетка, градиенты, видимые объекты)
+//  Всё, что не меняется между кадрами, собирается один раз и пересоздаётся
+//  только при смене размера окна или палитры локации.
+// ============================================================
+const _bgCache = { key: '', grid: [], sky: [], floor: [], glow: null, vig: null };
+const _BG_BUCKETS = 12;
+function _bgBucket(v) {
+    return Math.max(0, Math.min(_BG_BUCKETS - 1, Math.round((v || 0) * (_BG_BUCKETS - 1))));
+}
+// Один офскрин-слой сетки: тайл step×step с одним квадратом, размноженный
+// по всей области. Тайл периодичен — сдвиг по параллаксу не даёт скачка на wrap.
+// В кадре остаётся только drawImage.
+function _makeGridLayer(w, h, step, size, layer, color) {
+    const S = Math.max(8, Math.round(step));
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = S;
+    const t = tile.getContext('2d');
+    const r = (Math.sin(S * 0.031 + S * 0.017 + layer) * 0.5 + 0.5);
+    if (r >= 0.42) {
+        t.fillStyle = color;
+        const sz = size * (0.6 + r * 0.6);
+        const ox = (layer * 13) % S, oy = (layer * 37) % S;
+        for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) t.fillRect(ox + dx, oy + dy, sz, sz);
+    }
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w + S); c.height = Math.ceil(h + S);
+    const g = c.getContext('2d');
+    g.fillStyle = g.createPattern(tile, 'repeat');
+    g.fillRect(0, 0, c.width, c.height);
+    return c;
+}
+function ensureBgCache(w, h, groundY, skyTop, skyBottom, groundColor, accent) {
+    const key = [w | 0, h | 0, groundY | 0, skyTop, skyBottom, groundColor, accent].join('|');
+    if (_bgCache.key === key) return _bgCache;
+    _bgCache.key = key;
+    const sizes = [70, 42, 14];
+    _bgCache.grid = [];
+    for (let layer = 0; layer < 3; layer++) {
+        const step = sizes[layer] * 2.6;
+        const layerCanvas = _makeGridLayer(w, groundY, step, sizes[layer], layer,
+            darkenColor(accent, .72 - layer * .08));
+        _bgCache.grid.push(layerCanvas);
+    }
+    const glow = ctx.createRadialGradient(w / 2, groundY * 0.55, 0, w / 2, groundY * 0.55, Math.max(w, groundY) * 0.7);
+    glow.addColorStop(0, accent + '18'); glow.addColorStop(1, '#0000');
+    const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .25, w / 2, h / 2, Math.max(w, h) * .72);
+    vig.addColorStop(0, '#0000'); vig.addColorStop(1, '#0009');
+    _bgCache.glow = glow; _bgCache.vig = vig;
+    // Градиенты неба и пола по корзинам bass/mid — объекты создаются один раз.
+    _bgCache.sky = []; _bgCache.floor = [];
+    for (let b = 0; b < _BG_BUCKETS; b++) {
+        const v = b / (_BG_BUCKETS - 1);
+        const s = ctx.createLinearGradient(0, 0, 0, groundY);
+        s.addColorStop(0, brighten(skyTop, v * 0.35));
+        s.addColorStop(1, brighten(skyBottom, v * 0.25));
+        _bgCache.sky.push(s);
+        const f = ctx.createLinearGradient(0, groundY, 0, h);
+        f.addColorStop(0, brighten(groundColor, 0.25 + v * 0.35));
+        f.addColorStop(0.12, darkenColor(groundColor, 0.55));
+        f.addColorStop(1, '#05060a');
+        _bgCache.floor.push(f);
+    }
+    return _bgCache;
+}
+// Индекс видимых объектов для рендера. В отличие от XIndex коллизий, включает
+// и не-материальные объекты (deco_block и т.п.), которые всё равно рисует рендер.
+let _rxSrc = null, _rxArr = null, _rxLen = -1, _rxMaxW = 0;
+function renderVisibleObjects(camX, w) {
+    if (_rxSrc !== level || _rxLen !== level.length) {
+        _rxSrc = level; _rxLen = level.length;
+        // Индекс по X пересобирается только при смене уровня.
+        _rxArr = level.slice().sort((a, b) => (a._minX !== undefined ? a._minX : a.x || 0) - (b._minX !== undefined ? b._minX : b.x || 0));
+        _rxMaxW = _rxArr.reduce((m, o) => Math.max(m, o.w || 0), 0);
+    }
+    const lo = camX - 200, hi = camX + w + 100;
+    const target = lo - _rxMaxW;
+    let a = 0, b = _rxArr.length;
+    while (a < b) {
+        const m = (a + b) >> 1;
+        const v = _rxArr[m]._minX !== undefined ? _rxArr[m]._minX : (_rxArr[m].x || 0);
+        if (v < target) a = m + 1; else b = m;
+    }
+    // Собираем только видимые объекты (обычно десятки) и сортируем их по Z.
+    // Полного прохода по level каждый кадр больше нет.
+    const out = [];
+    for (let i = a; i < _rxArr.length; i++) {
+        const o = _rxArr[i];
+        const mn = o._minX !== undefined ? o._minX : (o.x || 0);
+        if (mn > hi) break;
+        const mx = o._maxX !== undefined ? o._maxX : (o.x + (o.w || 0));
+        if (mx < lo) continue;
+        out.push(o);
+    }
+    out.sort((p, q) => (objZ(p) - objZ(q)) || ((p.uid || 0) - (q.uid || 0)));
+    return out;
+}
+
+// ============================================================
 //  Render
 // ============================================================
 function render() {
+    // ПЛАН 6 / Этап 2: глоу-оверрайд может быть не установлен, если ctx
+    // создаётся позже загрузки модуля. Ставим один раз лениво.
+    if (typeof installGlowOverride === 'function' && !ctx.__glowHooked) installGlowOverride(ctx);
     const w = window.innerWidth, h = window.innerHeight;
     // Этап A2: вертикальная камера. camY — мировой Y нижней границы видимой области.
     // Все игровые объекты сдвигаются на +camY по экрану; фон (параллакс) — слабее.
@@ -3771,11 +3872,15 @@ function render() {
     const groundColor = loc.groundColor || DEFAULT_LOCATION.groundColor;
     const accent = loc.accent || DEFAULT_LOCATION.accent;
 
-    const grad = ctx.createLinearGradient(0, 0, 0, groundY);
-    grad.addColorStop(0, brighten(skyTop, fx.bass * 0.35));
-    grad.addColorStop(1, brighten(skyBottom, fx.bass * 0.25));
-    ctx.fillStyle = grad;
+    const cache = ensureBgCache(w, h, groundY, skyTop, skyBottom, groundColor, accent);
+    ctx.fillStyle = cache.sky[_bgBucket(fx.bass)];
     ctx.fillRect(0, 0, w, groundY);
+
+    // ПЛАН 6 / этап 4а: фото-фон (дуотон в палитру локации, параллакс 0.15).
+    // Без загруженной пластины — procedural fallback (оригинальный градиент).
+    if (typeof drawPhotoBackdrop === 'function') {
+        drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, (music.ctx ? music.ctx.currentTime * 1000 : 0));
+    }
 
     // Неоновые «звёзды» / частицы пыли в небе
     ctx.fillStyle = accent;
@@ -3791,36 +3896,26 @@ function render() {
     }
     ctx.globalAlpha = 1;
 
-    for (let layer = 0; layer < 3; layer++) {
-      const par = [.04,.12,.26][layer];
-      const size = [70,42,14][layer];
-      const step = size * 2.6;
-        const off = -(cameraX * par) % step;
-        ctx.fillStyle=darkenColor(accent,.72-layer*.08);
+    // ПЛАН 6 / этап 1: сетка запечена в 3 офскрин-слоя; в кадре — 3 drawImage.
+    // При активном фото-фоне сетку НЕ рисуем: она перекрывает фактуру и
+    // превращает фотографию в серую муть (проверено на скриншотах).
+    ctx.shadowBlur = 0;
+    const _photoBgOn = (typeof photoBackdropActive === 'function') && photoBackdropActive();
+    for (let layer = 0; layer < 3 && !_photoBgOn; layer++) {
+        const par = [.04, .12, .26][layer];
+        const step = [70, 42, 14][layer] * 2.6;
+        const off = Math.round(-(cameraX * par) % step);
+        const yoff = Math.round(camY * par * 0.5);
         ctx.globalAlpha = 0.18 + layer * 0.06 + fx.bass * 0.08;
-        for (let gx = off - step; gx < w + step; gx += step) {
-            for (let gy = (layer * 37) % step - step; gy < groundY + step; gy += step) {
-                const r = (Math.sin(gx * 0.031 + gy * 0.017 + layer) * 0.5 + 0.5);
-                if (r < 0.42) continue;
-                const sz = size * (0.6 + r * 0.6);
-                ctx.fillRect(gx, gy + camY * par * 0.5, sz, sz);
-            }
-        }
+        ctx.drawImage(cache.grid[layer], off, yoff);
     }
     ctx.globalAlpha = 1;
-    const glow = ctx.createRadialGradient(w/2, groundY*0.55, 0, w/2, groundY*0.55, Math.max(w, groundY)*0.7);
-    glow.addColorStop(0, accent+'18'); glow.addColorStop(1,'#0000');
-    ctx.fillStyle=glow; ctx.fillRect(0,0,w,groundY);
-    const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,Math.max(w,h)*.72);
-    vig.addColorStop(0,'#0000'); vig.addColorStop(1,'#0009');
-    ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = cache.glow; ctx.fillRect(0, 0, w, groundY);
+    ctx.fillStyle = cache.vig; ctx.fillRect(0, 0, w, h);
 
     // Неоновый пол: градиент + светящаяся кромка
-    const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
-    floorGrad.addColorStop(0, brighten(groundColor, 0.25 + fx.mid * 0.35));
-    floorGrad.addColorStop(0.12, darkenColor(groundColor, 0.55));
-    floorGrad.addColorStop(1, '#05060a');
-    ctx.fillStyle = floorGrad;
+    ctx.fillStyle = cache.floor[_bgBucket(fx.mid)];
     ctx.fillRect(0, groundY, w, CONFIG.groundHeight);
     ctx.fillStyle = accent;
     ctx.globalAlpha = neonAlpha(fx.beatPulse, 0.55);
@@ -3842,7 +3937,7 @@ function render() {
     const decSpacing = 3; // каждые 3 бита
     const firstDec = Math.max(0, Math.floor(cameraX / (CONFIG.pixelsPerBeat * decSpacing)));
     const lastDec  = Math.ceil((cameraX + w) / (CONFIG.pixelsPerBeat * decSpacing));
-    for (let d = firstDec; d <= lastDec; d++) {
+    for (let d = firstDec; d <= lastDec && !_photoBgOn; d++) {
         const bx = d * CONFIG.pixelsPerBeat * decSpacing - cameraX;
         const r = (Math.sin(d * 12.9898 + decSeed) * 43758.5453) % 1;
         const height = 30 + Math.abs(r) * 90;
@@ -3908,7 +4003,8 @@ function render() {
     ctx.setLineDash([]);
     ctx.shadowBlur = 0;
 
-    for (const obj of sortedByZCached(level)) { // G3: Z-слои сверху вниз
+    // ПЛАН 6 / этап 1: только объекты в окне камеры (индекс по X), Z-порядок сохранён.
+    for (const obj of renderVisibleObjects(cameraX, w)) {
         const sx = obj.x - cameraX;
         if (sx > w + 100 || sx < -200) continue;
         const sy = groundY - obj.y - obj.h + camY;
@@ -4696,6 +4792,368 @@ function drawShipPath(ctx, s) {
     ctx.fillStyle = '#f0f';
     ctx.fill();
 }
+
+// ============================================================
+//  ПЛАН 6 / Этап 2: глоу-спрайты вместо shadowBlur
+//  ------------------------------------------------------------
+//  Было: 825 ненулевых shadowBlur-установок за кадр; дорогой blur
+//  считается браузером заново для каждой фигуры.
+//  Стало: перехватываем примитивы перерисовки и, если у上下文 стоит
+//  shadowBlur>0, рисуем вместо реального blur кэшированный радиальный
+//  спрайт через source-over с подобранным alpha. Ореол визуально
+//  тот же, стоимость — drawImage из атласа.
+//
+//  Перехват идёт на уровне самого ctx (не прототипа), поэтому
+//  офскрин-контексты атласа/фона не затрагиваются.
+// ============================================================
+
+const _GLOW = {
+    colors: Object.create(null),   // color -> canvas с градиентом
+    count: 0,
+    radius: 48,                    // спрайт 96×96
+    maxColors: 96,                 // защита от разрастания кэша
+    enabled: true,
+};
+
+function _glowSprite(color) {
+    let c = _GLOW.colors[color];
+    if (c) return c;
+    if (_GLOW.count >= _GLOW.maxColors) { _GLOW.colors = Object.create(null); _GLOW.count = 0; }
+    const R = _GLOW.radius, S = R * 2;
+    c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(R, R, 0, R, R, R);
+    grd.addColorStop(0, color);
+    grd.addColorStop(0.22, color);
+    grd.addColorStop(0.55, 'rgba(0,0,0,0)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 0.62;
+    g.fillStyle = grd;
+    g.fillRect(0, 0, S, S);
+    _GLOW.colors[color] = c;
+    _GLOW.count++;
+    return c;
+}
+
+// Наложить ореол, центрированный в (cx, cy) текущего transform.
+function _paintGlow(ctx, blur, color, cx, cy) {
+    if (!_GLOW.enabled || blur <= 0 || !color) return;
+    const sprite = _glowSprite(color);
+    const R = _GLOW.radius;
+    const k = Math.max(0.45, Math.min(2.6, blur / 12));
+    const size = R * 2 * k;
+    const prevOp = ctx.globalCompositeOperation;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.save();
+    ctx.translate(cx, cy);
+    // shadowBlur в браузере — это source-over, не аддитивный lighter.
+    // lighter давал белые пересвеченные центры на игроке.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = prevAlpha * Math.min(0.6, 0.18 + blur / 55);
+    ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    ctx.globalCompositeOperation = prevOp;
+    ctx.globalAlpha = prevAlpha;
+}
+
+// Centroid примитива в локальных координатах ctx (для path-based — 0,0,
+// потому что вызывающий код уже сделал translate к центру фигуры).
+function _primCenter(name, args) {
+    if (name === 'fillRect' || name === 'strokeRect') {
+        return [args[0] + args[2] / 2, args[1] + args[3] / 2];
+    }
+    if (name === 'fillText' || name === 'strokeText') {
+        return [args[1] || 0, args[2] || 0];
+    }
+    return [0, 0];
+}
+
+function installGlowOverride(targetCtx) {
+    if (!targetCtx || targetCtx.__glowHooked) return () => {};
+    targetCtx.__glowHooked = true;
+    const prims = ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText'];
+    const saved = {};
+
+    for (const name of prims) {
+        const orig = targetCtx[name];
+        saved[name] = orig;
+        targetCtx[name] = function (...args) {
+            const blur = this.shadowBlur | 0;
+            const color = this.shadowColor;
+            if (blur <= 0 || !color || color === 'transparent') {
+                return orig.apply(this, args);
+            }
+            // Гасим blur только на время самого примитива.
+            this.shadowBlur = 0;
+            const res = orig.apply(this, args);
+            const c = _primCenter(name, args);
+            _paintGlow(this, blur, color, c[0], c[1]);
+            return res;
+        };
+    }
+
+    return () => {
+        for (const name of prims) targetCtx[name] = saved[name];
+        delete targetCtx.__glowHooked;
+    };
+}
+
+// ctx объявлен в 02-dom-state и доступен к моменту склейки модулей.
+// uninstall на window — честный A/B и аварийный откат.
+try { window.__glowUninstall = installGlowOverride(ctx); } catch (e) { /* в render ниже */ }
+
+// ПЛАН 6 / Этап 4а: JPEG-пластина фото-фона в base64 (встроено embed_photo.py).
+const PHOTO_DATA_URI = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAEgAgADASIAAhEBAxEB/8QAGgAAAwEBAQEAAAAAAAAAAAAAAAECAwQFBv/EADUQAQACAgEBBAcHBAMBAQAAAAABEQISAwQhMVFyBRMUI0GRsSRCUlNxgcEiMmGhFUOSYqL/xAAWAQEBAQAAAAAAAAAAAAAAAAAAAQL/xAAWEQEBAQAAAAAAAAAAAAAAAAAAEQH/2gAMAwEAAhEDEQA/APuLFos7bZVYtNiwVYtFnYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWizsFWLTYsFWLRZ2CrFpsWCrFos7BVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi0WdgqxabFgqxaLOwVYtNiwVYtFnYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWizsFWLTYsEWLTYtRVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBVi02LBNi02LBVi02LBVi02LBVi02LBQtNiwVYtNiwULTYsFWLTYsFC02LBVi02LBVi02LBVi02LBVi02LBVi02LBQtNiwVYtNiwULTYsFWE2YGCsWBmmwCiKxYGCsAdi02LBVi02LBQtNiwVYtNiwULTYsFWLTYsFC02LBVi02LBQtNiwVYtNiwRYtNiwVYtNiwVYtNiwVYtNiwXZWmxYKsWmxYLsrTYsF2VpsWC7K02LBVi02LBVi02LBVi02LBVi02LBVi02LBdlabOwOztNnYGaTAwVgFC0mBggBiyAGRADBWAAshYHZWViwOxabFguytNiwXZWmxYLsrTYsF2VpsWC7K02LBVi02LBNi02LVFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWLTYsFWdos7QWE2cAoJsxVBJgYsjAwQAwQAyBAZArAyFkBlZWLEFiysrBVi02LUVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwTYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNnYKO02cAoJNBRpMDMgKoEAMEYAEAMgQGQIQAgAKxZKArFlYHYtNiwVYtNiwVYtNiwVYtNiwVYtNiwVYtNiwRYtNnYKsrTZ2B2dos7BVi0WdgqxaLOwVYtFiwXZWmxYLsrTYsFWLTYsF2VpsWCrFps7BVlabFgqxabOwVEnEpiTiQVB2mziQVBps4BRxKThBQIQCoBGKYIAZAACAAECEBAgAIrUO02LIDsrKysFWVpsWC7K02LBdlabFgqxabOwVZWmxYJsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmxYKsWmzgFxJxKLOJBcSdpiTgFQaYk4kFmiFQgqARgo4iSxi2uOIqYxPVpGKtUGGpTDecUZYqMSXlCJAiBCAhJWoLKZEykAUyJkrAWVlMkB2LTYsFWLTYsFWLTYsFWLTYsFWLTYsE2LRYtRdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdi0WLBdiJRZxINIk4lnEqiUGkScSziVRILiVRLOJVEguJOJREnEoNIlWPbLOJaYA1whtjDPB0YQinjirVeOLSMOxFc84s8sXVlixzgHNnDDJ05w581RmUyUyUyqCZKZKZJQ0zImUzIHZTJTKZkFWmymSmQOxaLFqLsWixYLsWixYLsWixYLsWixYJCTAwkwMJMDCQCiIAoiAKIgBggCiIAoiMDIjAwkwM4ScAqFQiJVEoKhUIiVQCoVCIlVgqFQz3x/FHzOM8Z7Iyj5oNIa4MYlrhIrq43Rg5cJdHHKDq428RFObDJrGfYijOHPm1yyYZyDHNzcjfOXPnKoxnvTJzPamVQSmTtKgTJykBKbOZTYBMnMpAECUURADBGBkQBREYEVgIHZWAAFgAZWAAFgAZWABkAB2CAGCAHYTOUR3ymeSPhEg0K2XrcvhEF6zJUb2VsN8/EbZeIOg4cu2X4pHb4yDruI75iC9bhH3oclCgdE9TjH9uMyjLqs5/tiIZUKA8ubly785/bsRMzPfMyqhQIoUuhQDHPPDtxzyj9JdHF13PhPbWUf5hz0KB6/T+kuHKo5Injn/AD2w9Hj5IyxjLGYmJ+MS+Xppw83LwTfFnOP+PgkWvq8c17vE6b0rjNY8+Os/ijuejhzY54xljlExPxiWYronNllkic2eWYHnk588lZZMZlQSmZEyQgtMiSAJk5TKgmUzJykAmRMx4p2x/FAGVltj4x8xtHjAKIrjxgXHjAKsJ2jxgt8Y+ILDOeSPhEpnkn4RECNrTOUR3zDCcsp75kqUb7R4mihVAsJuTiUDAAoAAABxdb1fL0/NGGEYzE432wDtDyf+S5/DD5Svh6/mz5sMZjCssoiewHpgAACmfBM3PeIc513JmZn4nRTWMTM9kQomhSfX8P5uHzHr+H83D/0CqFHhljnF4ZRlHjEqoEUKXQoEUKXQoEUKXQoEUKXQoEVXeOzxhzek4+z4+ePpLzKRXudnjAp4VPc6ePs/F5I+gh0KXQpRFCl0KBFL4+Tk4pvjznGf8CnDydfOHJlh6q9ZmL2B7fF6Rnu5cf3h0Y8+HJ/ZlEvmv+Rn8mP/AE26Xqp5+ScPV61F3aK96ZTbgx5uTHuyn91x1OfxjGSFdZOb2nL8MFPPn8IiCDoTMxHfNOaeXkn70/sifGZ+ZB0Zc2EfG/0Z5c8/dx+bLs8R2eIhzyZz8a/RM3PfMqoUoihS6FAihS6FAihS6FAihS6FAihTg9I5548+MY55Yxr8Jr4y5fW8v5mf/qUV7NCnk8HJyzz8cTyZzG0fenxezSoqhSqFAmhSqFAmmOXV8OOU45Z9sTU9kuinjc8e/wCTzT9UV6HtvT/j/wBSvi6ji5ctePK5iL7nk06vR0e/y8v8wD0Xmek4vqMfJH1l6lPN9Ix7/Hy/zIOGmnTx9o4vPH1FL4Mff8fmj6g9glU5+tzz4uGMuOanalG1Cnme1dR+Z/qB7Vz/AJn+oQenTPnj7PyeWfovimcuHDKe2ZxiZHPHuOTyz9FR4VCmlCkV3+jYrp8vN/EOunP6Oj7Pl5v4h1UomhTPLquHHKcZy7Ymp7JL2vg/HPykRrQpHHz8XLlrhlcxF9zWgcPV9TycHLGOEY1ON9sMPb+bww+S/SMfaMfL/MuWkV08XW8ufLhjMYVllEdz0aeRwR7/AI/NH1ezQOL0lH2fHzx9JeZT1PSE4zw4xExM7eP+JefQM6e1wR9n4/LH0eTT1eHm444eOJntjGI7v8A0moiZmaiEev4fzcP/AEObkwy4OSIyjtxn6PJ1B63ruH83D5qxyxzi8MomPGHj09L0dH2fLzfxAOini88faOTzz9XuU8fnj3/J5p+po59XX6Nj7Rl5J+sMKdfo6Pf5eX+YB30KVTk6vqOTh5YxwjGpxvthUdNCnn+3c3hh8l8XWcuXLhjMYVOUR3Irtpyeko+z4+f+JdtOT0jH2fHzR9JUeVqKaUKQet08fZ+Lyx9GlFwR7jj8sfRc1EXPZEKiaFJ9dw/m4fMeu4fzcPmCqFHjljnF4ZRlHjEnQODk66cOTLD1V6zMf3J/5Cfyv/05+ePf8nmn6opFej03VTz8k46a1F99umnn+jo9/l5f5h6VA8r0lH2jHyR9ZclO/wBIx7/Hy/zLkoB08faOLzx9XtU8jgj3/H5o+r2aMBzXHDnMdkxjP0eV6zl/Mz/9S9TLl4s8ZxmZiJipYx0vTT3ck/MHD6zl/Mz/APUu7oZyy4ZnLKZnb4z+ivYeGfvZ/Ntw8OPDhOOMzUzfaCqePzx7/k80/V7Tny6LiyynKZyuZvvB5Wrq9Hx7/Ly/zDp9h4fHP5tOHpuPhz2xmbmK7QaU870hHv8AHy/zL06Y83TcfNnGWc5XEV2A8jVfBHv+PzR9Xoew8Pjn81Y9FxYZxlE5XE33g2pyekI9xj5v4l20z5uHHmxjHO6ib7FHjUKen7Dw+OfzLLpOnw/uzyj90GvBHuOPyx9Bzx7jk8s/RPr8cMYxwiZiIq5ZZ8uWeM4zNRMV2A8+hTp9Tj4yPU4+Mg16Lkw4+GYynt28P0b+0YeE/Jy44RjFQqgcnLU8ucx3TlKadU8WMzM3Jepx8ZBPR5er5Zmr/pp1+0+GH+2GPHGM3CqBh1eXrOWJmKrGmNOrLjxym5svU4+Mg58IrPGY8XTNz3zYjixiYm57F0DDmj+iP1Y068sIyipT6nHxkHNTpwj+jH9B6nHxlcREREAjKP6J/RzU7JiJiYR6nHxkHNTs6Pljj45xmLja+xHqcf8AK8cIxioB2Y8mGXdPb4PK549/yeafq6qRPFjM32g5adXo+Pf5eX+YPHi4vvRl+0ujgw4OPLbDKYmYr+oHRTzvSEe/x8v8y9KJie6YllzdNx82cZZTlcRXYDyKXwR7/j80fV6HsPF45fNWPRcWGUZROVxNx2g1py+kI9xj5v4l2TMR3zTHnjh5cYxzz7Im+xR5NCndPD00d08koni4vhGX7yg7OCPccflj6Dnj3HJ5Z+jGOXPHGMYmIiIruTlnnljMTlNT2A4KFOn1OPjI9Tj/AJB0ej4rgy838Q6qcGEaRWMyq5/FPzByc8e/5PNP1RTqnixmZmZm5L1OP+QP0fHv8vL/ADD0O7vcGOEYTcTKgZ9fU8+MxMT/AE/y5qdWXHjlNyXqcf8AIMOL+nlwmu6Yl3T1Gc90RDGOLGJu57F0CNhsy2GwNo5Jx7sphpj1Ocd8xP6uXYbA7serx+9jMfo1x5sMu7KHmbDYHrWLeVHJlj/blMfu0jqeSPvX+qj0bFuD2vPwxHtmfhiDvsW8+eq5J+MR+yJ5s8u/KQejlyYY/wB2UQyy6rGP7YmXBsNkHTl1GeXxqP8ADPZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7DZlsNga7HHJlHdlPzY7DYG/rc/x5fMp5Mp78p+bHYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbA12GzLYbAz2LZnsNlGuxbM9hsDXYtmew2BpsNmew2BrsWzPYbA02GzPYbA12LZnsNga7Fsz2GwNdhsy2GwNdhsy2GwNdhsxnOI75gvWYR96PmDfYtmPrcPx4/MvXcf5mPzB0bFsw9fx/mY/MvaOL8cA6Nhs5p6ri/H/pM9ZxR8Zn9kHZsWzinrcPhjkU9b4Yf7B3bDZ589bn8McYT7Zyf/PyKPT2LZ5vtnL4x8h7XyeMfIo9PYtnnR1vJ8YxlUddPxwj5lHobDZxY9bxz3xMNMeo4su7OP37AdOw2ZbDZRrsNmWw2BrsWzPYbA12LZnsNga7Fsz2GwNdi2Z7DYGmw2Z7DYGuxbM9hsDXYtmew2BrsWzPYbA12GzLYbA12GzLYpziO+aBtsNnPPPxx354/NM9VxR9+/wBgc8ddx+GSo6zin70x+sPJ2PZKPYjn48u7PH5r2vueHsqOSce6Zj9Cke1sNnkR1XLHdnP79rTHruSO+MZKPT2Gzz46+PvYTH6SuOt4vjtH7A7dhs5PbOH8f+pHtfD+P/UqOvYbOOes4Y+9M/smeuwjuxylB3bDZ5uXX5T/AG4RH69rPLq+XL79foUerOcYxczEfqzy6rix+9f6PJnOZm5mZ/Utij0suuiP7cJ/eWeXW8k91R+zh2PZB0z1PLP35TPJlPflM/rLn2GwrfYtmOx7A22GzDY9gbbFsx2PYG2w2Y7DYG2w2Y7DYG2w2Y7DYG2w2YbHsDbYbMNhsDfYtmOx7A3x5csf7cpj9JaY9Xy4/ev9Ycew2B6OPXfiw+UrjreKe/aP2eXsey1Hrx1PFP34OObjnuzx+bxtj2KPZ9bh+PH5lPPxx/2Y/N42x7FI9eep4o/7ITPWcUfemf0h5Ww2KPSnrsI7sckT10/DCI/WXBsNko7Z63k+EYx+yZ6zl/FEfs5NhsK6vauX8c/Ie08v45cmx7A6vaeX8yR7Vy/jlybHsDq9q5fxyPauX8cuTY9gdXtXL+OSnqOSf+zL5uXYbA6J5cp788p/ctmGx7A22GzDY9gZkABkABkABkABkAAAAAAAAAAAAGQAGQAGQAGQAGQAGQAAAAAAAAAAAAAABkABkABkABkABkABkAAAAAAAAAAAAAAAZAA//9k=';
+
+// Пластина лежит рядом с игрой на GitHub Pages и подгружается по сети при
+// первом заходе (дальше - из localStorage телефона). Встроенная выше копия
+// остаётся запасной: кадр рисуется сразу, без ожидания сети.
+const PHOTO_REMOTE_URL = "https://arsi3000.github.io/Kubil/assets/photo-pustyea.jpg";
+
+// ============================================================
+//  ПЛАН 6 / Этап 4а: фото-фон (atmospheric backdrop)
+//  ------------------------------------------------------------
+//  JPEG-пластина (base64 внутри HTML) -> box-blur 1/4 -> дуотон в
+//  палитру текущей локации (тени = skyTop, света = accent) ->
+//  виньетка. Параллакс 0.15 по cameraX, кроссфейд 0.6 с между
+//  локациями. Если картинка не загрузилась — procedural fallback
+//  (оригинальный градиентный фон остаётся нетронутым).
+//
+//  В кадре: 1 drawImage + 1 fillRect (дуотон и виньетка запечены
+//  в офскрин-версии по палитре, пересчёт — только на смену локации).
+// ============================================================
+
+const _PHOTO = {
+    w: 512, h: 288,
+    loaded: false,
+    plateImg: null,              // процедурная пластина (запасная)
+    photoImg: null,              // фото из сети или кэша
+    img: null,                   // не используется, оставлено для совместимости
+    cache: Object.create(null),   // палитра -> {canvas, tint}
+    // Base64 JPEG-пластина подставляется сборкой (см. scripts/embed_photo.py).
+    dataURI: (typeof PHOTO_DATA_URI !== 'undefined') ? PHOTO_DATA_URI : '',
+    // Фото-пластина лежит в репозитории на GitHub Pages и подгружается при
+    // первом заходе, дальше живёт в localStorage. Встроенная процедурная
+    // пластина остаётся запасной: игра рисует кадр сразу, без ожидания сети.
+    remote: (typeof PHOTO_REMOTE_URL !== 'undefined') ? PHOTO_REMOTE_URL : '',
+    source: 'none',              // 'plate' | 'photo' | 'none'
+    fade: 0.6,                    // секунд кроссфейда
+    parallax: 0.15,
+};
+
+function _photoCanvas() {
+    return _PHOTO.photoImg || _PHOTO.plateImg || null;
+}
+
+// Препроцессинг пластины: downscale до 1/4 + upscale (дешёвый box-blur),
+// затем дуотон в палитру локации через 'source-in'/'source-atop'.
+function _buildPhotoVariant(skyTop, skyBottom, groundColor, accent) {
+    const key = [skyTop, skyBottom, groundColor, accent].join('|');
+    let v = _PHOTO.cache[key];
+    if (v) return v;
+    const src = _photoCanvas();
+    if (!src) return null;
+    const W = _PHOTO.w, H = _PHOTO.h;
+    // 1) box-blur 1/4
+    const small = document.createElement('canvas');
+    small.width = Math.max(1, Math.round(W / 3)); small.height = Math.max(1, Math.round(H / 3));
+    const sg = small.getContext('2d');
+    sg.drawImage(src, 0, 0, small.width, small.height);
+    const blur = document.createElement('canvas');
+    blur.width = W; blur.height = H;
+    const bg = blur.getContext('2d');
+    bg.imageSmoothingEnabled = true;
+    bg.drawImage(small, 0, 0, W, H);
+    // 2) Тонирование С СОХРАНЕНИЕМ ЯРКОСТИ.
+    // Раньше здесь был градиент в режиме source-atop с alpha 0.9: он заливал
+    // фотографию почти полностью, и от неё оставалась серая муть. Теперь так:
+    // сначала обесцвечиваем и поднимаем контраст, потом красим в режиме
+    // 'color' — он меняет тон и насыщенность, но ОСТАВЛЯЕТ яркость. Боке и
+    // тёмный верх картинки остаются на месте.
+    const tint = document.createElement('canvas');
+    tint.width = W; tint.height = H;
+    const tg = tint.getContext('2d');
+    tg.imageSmoothingEnabled = true;
+    try { tg.filter = 'contrast(1.12) saturate(0.85)'; } catch (e) {}
+    tg.drawImage(blur, 0, 0);
+    try { tg.filter = 'none'; } catch (e) {}
+
+    // Лёгкая подкраска, а не перекраска: фотография уже в нужной гамме,
+    // полный 'color' убивал её и давал плоскую коричневую муть.
+    let toned = false;
+    try {
+        const grad = tg.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, skyTop);
+        grad.addColorStop(0.5, skyBottom);
+        grad.addColorStop(1, accent);
+        tg.globalCompositeOperation = 'color';
+        tg.globalAlpha = 0.35;
+        tg.fillStyle = grad;
+        tg.fillRect(0, 0, W, H);
+        toned = true;
+    } catch (e) { toned = false; }
+    if (!toned) {
+        // Запасной путь для старых браузеров без 'color': мягкая подкраска.
+        tg.globalCompositeOperation = 'source-atop';
+        tg.globalAlpha = 0.45;
+        tg.fillStyle = skyBottom;
+        tg.fillRect(0, 0, W, H);
+    }
+    tg.globalAlpha = 1;
+    tg.globalCompositeOperation = 'source-over';
+
+    // 3) Глубина: верх темнее (там HUD и «небо»), низ чуть светлее.
+    //    Умножение сохраняет фактуру, но даёт объём.
+    const shade = tg.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, '#4a3520');
+    shade.addColorStop(0.5, '#c0a37a');
+    shade.addColorStop(1, '#ffffff');
+    tg.globalCompositeOperation = 'multiply';
+    tg.fillStyle = shade;
+    tg.fillRect(0, 0, W, H);
+    tg.globalCompositeOperation = 'source-over';
+
+    // 4) виньетка
+    const vig = tg.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
+    vig.addColorStop(0, '#0000'); vig.addColorStop(1, '#0009');
+    tg.fillStyle = vig; tg.fillRect(0, 0, W, H);
+    v = { canvas: tint, key };
+    if (Object.keys(_PHOTO.cache).length > 8) _PHOTO.cache = Object.create(null);
+    _PHOTO.cache[key] = v;
+    return v;
+}
+
+const PHOTO_CACHE_KEY = 'gd_photo_plate_' + (_PHOTO.remote ? _PHOTO.remote.length : 0);
+
+// Ставит картинку фоном. Сброс кэша вариантов обязателен: иначе дуотон
+// останется посчитанным по старой (процедурной) пластине.
+// Две картинки живут независимо: процедурная пластина (запасная, вшита в файл)
+// и фото из сети. Раньше они писали в одно поле _PHOTO.img, и при быстрой
+// загрузке друг друга перекрывали: в кадре оказывалась пластина с городом,
+// хотя state уже говорил «photo». Теперь выбор источника — явный.
+function _loadImage(src, onReady) {
+    const img = new Image();
+    img.onload = () => onReady(img);
+    img.onerror = () => {};
+    img.src = src;
+}
+
+function _readCachedPhoto() {
+    try { return localStorage.getItem(PHOTO_CACHE_KEY) || ''; } catch (e) { return ''; }
+}
+
+function _writeCachedPhoto(dataURI) {
+    try { localStorage.setItem(PHOTO_CACHE_KEY, dataURI); } catch (e) { /* квота — не беда */ }
+}
+
+// Загрузка пластины из сети. Молчаливая: не вышло — остаёмся на процедурной.
+function _loadRemotePhoto() {
+    if (!_PHOTO.remote || typeof fetch !== 'function') return;
+    fetch(_PHOTO.remote, { cache: 'force-cache' })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then(blob => new Promise((res, rej) => {
+            const fr = new FileReader();
+            fr.onload = () => res(fr.result);
+            fr.onerror = rej;
+            fr.readAsDataURL(blob);
+        }))
+        .then(dataURI => {
+            _writeCachedPhoto(dataURI);
+            _loadImage(dataURI, img => {
+                _PHOTO.photoImg = img;
+                _photoHardReset();   // пересчитать тонирование с нуля
+            });
+        })
+        .catch(() => { /* офлайн или 404 — процедурная пластина уже в кадре */ });
+}
+
+function initPhotoBackdrop() {
+    // 1) мгновенно: встроенная процедурная пластина — кадр не пустой даже офлайн.
+    if (_PHOTO.dataURI) {
+        _loadImage(_PHOTO.dataURI, img => { _PHOTO.plateImg = img; });
+    }
+    // 2) фото из кэша телефона, если уже качали.
+    const cached = _readCachedPhoto();
+    if (cached) {
+        _loadImage(cached, img => { _PHOTO.photoImg = img; _photoHardReset(); });
+        return;
+    }
+    // 3) из сети — в фоне.
+    _loadRemotePhoto();
+}
+
+// Состояние кроссфейда локаций: смена палитры плавно подмешивает новый вариант.
+let _photoCur = null, _photoPrev = null, _photoMix = 1, _photoLastKey = '';
+
+// Полный сброс после подмены картинки (пластина -> фото).
+// Ключ варианта — это ПАЛИТРА, она не меняется, поэтому одного сброса
+// _PHOTO.cache мало: _photoTick видит тот же key и продолжает рисовать
+// старый канвас, посчитанный по пластине. Отсюда и был «город» в кадре,
+// хотя в state уже стояло photo.
+function _photoHardReset() {
+    _PHOTO.cache = Object.create(null);
+    _photoCur = null;
+    _photoPrev = null;
+    _photoLastKey = '';
+    _photoMix = 1;
+}
+let _photoLastMs = 0;
+function _photoTick(nowMs, key, variant) {
+    if (key !== _photoLastKey) {
+        _photoPrev = _photoCur;
+        _photoCur = variant;
+        _photoLastKey = key;
+        _photoMix = 0;
+    }
+    if (_photoMix < 1) _photoMix = Math.min(1, _photoMix + (nowMs - _photoLastMs) / (_PHOTO.fade * 1000));
+    _photoLastMs = nowMs;
+}
+
+// Рисует фото-фон вarea [0..w] x [0..groundY]. Возвращает true, если нарисовал.
+function drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, nowMs) {
+    if (!_photoCanvas()) return false;
+    const variant = _buildPhotoVariant(loc.skyTop, loc.skyBottom, loc.groundColor, loc.accent);
+    if (!variant) return false;
+    _photoTick(nowMs, variant.key, variant);
+    const par = _PHOTO.parallax;
+    const off = -((cameraX * par) % w);
+    const srcW = _PHOTO.w, srcH = _PHOTO.h;
+    // Масштабируем пластину по ширине экрана, сохраняя пропорции и покрывая groundY.
+    const scale = Math.max(w / srcW, groundY / srcH);
+    const dw = srcW * scale, dh = srcH * scale;
+    const dy = (groundY - dh) * 0.35 + camY * par * 0.25;
+    const draw = (c, alpha) => {
+        ctx.globalAlpha = alpha;
+        // рисуем два тайла для бесшовного параллакса
+        ctx.drawImage(c, off, dy, dw, dh);
+        ctx.drawImage(c, off + dw, dy, dw, dh);
+    };
+    if (_photoPrev && _photoMix < 1) {
+        draw(_photoPrev.canvas, 0.85 * (1 - _photoMix));
+        draw(_photoCur.canvas, 0.85 * _photoMix);
+    } else {
+        draw(_photoCur.canvas, 0.85);
+    }
+    ctx.globalAlpha = 1;
+    return true;
+}
+
+try { initPhotoBackdrop(); } catch (e) { /* без фото — исходный градиент */ }
+// Диагностика: видно, что реально в кадре — фото, пластина или ничего.
+// Нужен рендеру: когда фото-фон в кадре, процедурная сетка кубов лишняя —
+// она забивает фактуру и стоит 679 fillRect на кадр.
+function photoBackdropActive() {
+    try { return !!(_PHOTO && _PHOTO.photoImg); } catch (e) { return false; }
+}
+
+window.__photoBackdrop = {
+    get state() {
+        return { source: _PHOTO.photoImg ? 'photo' : (_PHOTO.plateImg ? 'plate' : 'none'),
+                 loaded: !!_photoCanvas(), remote: _PHOTO.remote,
+                 w: _photoCanvas() ? _photoCanvas().naturalWidth : 0 };
+    },
+};
 
 // ============================================================
 //  Level editor
@@ -6662,6 +7120,8 @@ class RouteBot {
         this.actions = [];         // [{beat}] — все тапы за проход
         this.stepDt = 1 / 240;     // шаг симуляции
         this.beamWidth = 64;
+        this.beamWidthMax = 1024;   // предел расширения на провале
+        this.solveBudgetMs = 1200;  // сколько можно потратить на один поиск
         this.chunkBeats = 4;       // длинный горизонт для ковров шипов/лестниц платформ
         this.sampleStep = 0.25;
         this._lastSampleBeat = -1;
@@ -6705,9 +7165,20 @@ class RouteBot {
     stop() { this.active = false; GD.release(); }
 
     // вызывать каждый кадр из отдельного rAF-цикла
+    // Две шкалы времени, и их нельзя путать:
+    //   xBeat  — положение игрока в битах (player.x / pixelsPerBeat). Настоящий
+    //            «где я на уровне»: объекты расставлены в пикселях, и планировщик
+    //            обязан считать от него, иначе план строится не для того игрока.
+    //   mBeat  — музыка. Нужна только для записи действий и призрака (подсказка
+    //            сравнивает их со временем музыки).
+    // Замер 13.12: xBeat отстаёт от музыки на 0,20–0,23 бита (~45 px), а после
+    // респавна расходится на 585 px. Отсюда 33–58% провалов _beam.
+    xBeat() { return GD.player.x / GD.CONFIG.pixelsPerBeat; }
+
     tick() {
         if (!this.active || !GD.isRunning || !GD.player.alive) return;
-        const beat = GD.music.getBeatFloat();
+        const beat = this.xBeat();      // шкала планирования и исполнения
+        const mBeat = GD.music.getBeatFloat();  // шкала записи
 
         // Респавн/чекпоинт: бит откатился назад — старый план недействителен.
         if (this._lastPlanBeat !== undefined && beat < this._lastPlanBeat - 0.15) {
@@ -6721,7 +7192,7 @@ class RouteBot {
             this.samples = [];
             for (let i = 0; i < g.length; i += 4) if (g[i] <= beat) this.samples.push(g[i], g[i+1], g[i+2], g[i+3]);
         }
-        this._sample(beat);
+        this._sample(mBeat);
 
         // Перепланируем, когда план исчерпан или мы ушли далеко от его начала.
         if (!this.plan.length || beat - this._lastPlanBeat >= this.chunkBeats - 0.25) {
@@ -6741,7 +7212,7 @@ class RouteBot {
                 if (next.orb) this._tapOrb(); else GD.jump();
                 GD.release();
             }
-            this.actions.push({ beat: +beat.toFixed(3) });
+            this.actions.push({ beat: +mBeat.toFixed(3) });
             this.plan.shift();
         } else if (player.mode === 'ship') {
             GD.release(); // план сказал «не тянуть» — отпускаем
@@ -6780,10 +7251,10 @@ class RouteBot {
         let invulnEndBeat = 0;
         if (p.invulnUntil && GD.music.ctx && GD.music.ctx.currentTime < p.invulnUntil) {
             const sec = p.invulnUntil - GD.music.ctx.currentTime;
-            invulnEndBeat = GD.music.getBeatFloat() + sec * GD.CONFIG.BPM / 60;
+            invulnEndBeat = this.xBeat() + sec * GD.CONFIG.BPM / 60;
         }
         const start = {
-            beat: GD.music.getBeatFloat(),
+            beat: this.xBeat(),
             y: p.y, vy: p.vy || 0,
             grounded: !!p.grounded,
             mode: p.mode || 'cube',
@@ -6808,27 +7279,75 @@ class RouteBot {
         }
     }
 
+    // Адаптивная ширина луча: узкие места требуют точности тайминга, и на 64
+    // состояниях решение просто не доживает. Но широкий луч дорог, поэтому
+    // расширяемся только после провала и только пока не вышли из бюджета.
     _beam(start, beats) {
+        const budget = this.solveBudgetMs || 1200;
+        const t0 = performance.now();
+        let w = this.beamWidth;
+        while (true) {
+            const plan = this._beamOnce(start, beats, w);
+            if (plan) return plan;
+            if (w >= this.beamWidthMax || performance.now() - t0 > budget) return null;
+            w = Math.min(w * 2, this.beamWidthMax);
+        }
+    }
+
+    _beamOnce(start, beats, width) {
         const cfg = GD.CONFIG;
         const stepBeats = this.stepDt * cfg.BPM / 60;
         const steps = Math.ceil(beats / stepBeats);
 
-        let beam = [{ s: start, actions: [] }];
+        // held — держим ли кнопку прямо сейчас. Нужен, чтобы считать НАЖАТИЯ,
+        // а не кадры: удержание это одно действие, а не 240 в секунду.
+        let beam = [{ s: start, actions: [], held: false }];
         for (let i = 0; i < steps; i++) {
             const next = [];
             for (const node of beam) {
                 for (const jump of [false, true]) {
                     const ns = this._step(node.s, jump);
                     if (this._collides(ns)) continue;
-                    const acts = jump
+                    // Событие ввода, а не кадр. Раньше здесь копилось по действию
+                    // на КАЖДЫЙ шаг удержания: штраф -0.05×240 за секунду, и все
+                    // прыгающие ветки вылетали из луча. Итог — бот не мог прыгнуть
+                    // (33% успеха _beam, смерть на первом же шипе).
+                    const press = jump && !node.held;
+                    const acts = press
                         ? [...node.actions, { beat: +(start.beat + i * stepBeats).toFixed(3) }]
                         : node.actions;
-                    next.push({ s: ns, actions: acts, score: this._score(ns, acts) });
+                    next.push({ s: ns, actions: acts, held: jump, score: this._score(ns, acts) });
                 }
             }
             if (!next.length) return null;              // все умерли в этом чанке
-            next.sort((a, b) => b.score - a.score);
-            beam = next.slice(0, this.beamWidth);
+            // Дедупликация: без неё луч вырождается в 64 копии ОДНОЙ траектории
+            // (x от прыжка не зависит, а отличие по y быстро схлопывается), и
+            // решение «когда прыгнуть» просто не доживает до нужного места.
+            // Ключ — состояние, а не путь: из одинаковых состояний берём лучшее.
+            const seen = new Map();
+            for (const n of next) {
+                const k = (n.s.beat * 2 | 0) + '|' + (n.s.y | 0) + '|' +
+                          (n.s.vy / 10 | 0) + '|' + (n.held ? 1 : 0);
+                const prev = seen.get(k);
+                if (!prev || n.score > prev.score) seen.set(k, n);
+            }
+            const uniq = [...seen.values()];
+            uniq.sort((a, b) => b.score - a.score);
+            // Ещё одна страховка от вырождения: не даём лучу заполниться
+            // состояниями одной высоты. Иначе исчезает сама возможность
+            // «прыгнуть на полтакта раньше» — а именно она и нужна у шипов.
+            const perBand = Math.max(2, Math.ceil(width / 8));
+            const bands = new Map();
+            const kept = [];
+            for (const n of uniq) {
+                const band = Math.round(n.s.y / (cfg.blockUnit * 0.5));
+                const c = bands.get(band) || 0;
+                if (c >= perBand) continue;
+                bands.set(band, c + 1);
+                kept.push(n);
+                if (kept.length >= width) break;
+            }
+            beam = kept.length ? kept : uniq.slice(0, width);
         }
         return beam[0].actions;
     }
@@ -6978,7 +7497,10 @@ class RouteBot {
         let sc = s.beat;
         // ПЛАН 5/этап 6: веса зависят от выбранного профиля маршрута.
         const w = this._styleWeights || { corridor: 0.3, taps: -0.05, floor: -0.2 };
-        if (s.y > cfg.blockUnit * 0.6 && s.y < cfg.blockUnit * 8) sc += w.corridor;
+        // Высота — линейно, а не «полкой»: при равном бите все состояния в воздухе
+        // получали одинаковый бонус, и луч держал СЛУЧАЙНЫЕ из них. Из-за этого
+        // пропадала нужная высота прыжка (смерть на spike@3.0 при y=43.8 из 44).
+        sc += w.corridor * Math.min(s.y / (cfg.blockUnit * 3), 1);
         if (s.y < 5) sc += w.floor;
         sc += acts.length * w.taps;
         return sc;
