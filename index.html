@@ -406,6 +406,28 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     background:rgba(8,14,24,.97);border:1px solid #24374f;border-radius:16px;padding:22px}
   #level-select .ls-title{font-size:20px;font-weight:800;letter-spacing:1px;margin-bottom:14px;color:#e6eef7}
   #level-close{float:right;margin-top:-6px}
+
+  /* ---------- ПЛАН 6 / этап 10: интерфейс и кадры меню ---------- */
+  /* Плавное появление меню 0.25 s easeOut (без белой вспышки) */
+  #level-select{opacity:0;transition:opacity .25s ease-out}
+  #level-select.show{opacity:1}
+  /* Кинетическая типографика: каждая буква на свою долю 128 BPM (0.46875 s) */
+  .km-letter{display:inline-block;opacity:0;transform:translateY(7px) rotate(-4deg);
+    animation:kmIn .26s ease-out forwards}
+  .km-space{display:inline;white-space:pre}
+  @keyframes kmIn{to{opacity:1;transform:translateY(0) rotate(0)}}
+  /* Живое превью уровня: мини-карта объектов + бегущий блик по сильной доле */
+  #level-preview{position:relative;display:block;width:100%;height:110px;margin:0 0 12px;
+    border:1px solid #24374f;border-radius:10px;overflow:hidden}
+  #level-preview::after{content:'';position:absolute;left:0;bottom:0;width:100%;height:3px;
+    background:linear-gradient(90deg,transparent,rgba(34,211,238,.9),transparent);
+    animation:kmScan .46875s ease-out infinite}
+  @keyframes kmScan{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+  @media(prefers-reduced-motion:reduce){
+    .km-letter{animation:none;opacity:1;transform:none}
+    #level-preview::after{animation:none;opacity:.5}
+    #level-select{transition:none}
+  }
 </style>
 </head>
 <body>
@@ -558,6 +580,9 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     <div class="row" id="practice-row"><label for="practice-toggle"><svg class="ic sm"><use href="#i-flag"/></svg> Практика (R — рестарт)</label><input id="practice-toggle" type="checkbox"></div>
     <div class="row"><label for="cam-zoom"><svg class="ic sm"><use href="#i-search"/></svg> Beat-zoom камеры</label><input id="cam-zoom" type="checkbox" checked></div>
     <div class="row"><label for="cam-shake"><svg class="ic sm"><use href="#i-pulse"/></svg> Тряска камеры</label><input id="cam-shake" type="checkbox" checked></div>
+    <div class="row"><label for="quality-sel"><svg class="ic sm"><use href="#i-chip"/></svg> Графика</label><select id="quality-sel">
+        <option value="auto">Авто</option><option value="high">Красиво</option><option value="low">Быстро</option>
+    </select></div>
     <div class="row"><label for="skin-sel"><svg class="ic sm"><use href="#i-palette"/></svg> Скин</label><select id="skin-sel"><option value="cyber">Неоновый Кибер</option><option value="dragon">Космический Дракон</option><option value="racer">Спортивный Рейсер</option></select></div>
     <div class="row" id="levels-row"><button id="levels-btn" title="Выбрать уровень"><svg class="ic sm"><use href="#i-flag"/></svg> Уровни…</button></div>
     <div class="row" id="daily-row"><button id="daily-btn" title="Уровень дня — нажмите, чтобы загрузить"><svg class="ic sm"><use href="#i-calendar"/></svg> Уровень дня: <span id="daily-name">загрузка…</span><small id="daily-sub"></small></button></div>
@@ -1159,7 +1184,9 @@ class MusicEngine {
 
 //  DOM / state
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+// ПЛАН 7 / этап 3: ctx делаем переменной, чтобы render мог временно
+// переключить рисование в офскрин-слой world и затем сделать композит.
+let ctx = canvas.getContext('2d');
 const startBtn = document.getElementById('start-btn');
 const pauseBtn = document.getElementById('pause-btn');
 function setPauseIcon(playing) {
@@ -1298,6 +1325,12 @@ const CONFIG = {
     groundHeight: 100, playerSize: 44,
     worldBlocksHigh: 14,        // 14 блоков ≈ 616 px (вмещает все текущие уровни, y ≤ 300)
     blockUnit: 44,              // размер блока (.unit в редакторе)
+    // ПЛАН 7 / 4в: сборка объектов от правого фронта. Хитбоксы НЕ зависят от k.
+    buildMargin: 40,            // фронт на w - margin
+    buildSpan: 130,             // px от фронта до готового объекта (~113 px запаса до игрока)
+    buildAnimation: true,       // отключается в тренировке
+    // ПЛАН 7 / этап 4: профиль пост-обработки. 'low' — только кэшированная виньетка.
+    quality: 'high',
     camYDeadZone: 0.2,          // мёртвая зона вертикальной камеры (±20% видимой высоты)
     camYLerp: 8,                // скорость следования камеры (аналог cameraX)
     miniScale: 0.6, // G7: mini-size портал — множитель хитбокса
@@ -1708,7 +1741,10 @@ function updateBoss(beat) {
     }
 }
 let screenShake = 0;
-let bloomEnabled = true;
+// ПЛАН 7 / этап 3: полнокадровый bloom отключён по умолчанию — он стоил
+// ~39 мс/кадр. Свечение объектов обеспечивает 07b-glow (дешевле и чётче).
+// Дешёвый bloom из слоя world остаётся опцией для ручного включения.
+let bloomEnabled = false;
 // Чек-лист: на слабых устройствах свечение новых объектов отключаем
 let glowEnabled = !(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
 // Обработчик громкости перенесён в 05-input (единая логика mute/ползунка)
@@ -2330,6 +2366,7 @@ let player = {
     // P0: состояние новых режимов
     holdStart: 0, waveElapsed: 0, spiderLock: 0, mini: false,
     coyoteUntil: 0, // Этап B2: «coyote time» — прыжок сразу после схода с полки.
+    modeTransition: 0, // ПЛАН 7 / этап 8: визуальный вход в режим (0.25 с).
 };
 let cameraX = -window.innerWidth * 0.3;
 // Этап A2: вертикальная камера (аналог cameraX). Declared here, used in 07-render.
@@ -2438,6 +2475,7 @@ function setMode(newMode) {
     if (newMode === 'mini' || newMode === 'full') { applyPlayerSize(newMode === 'mini'); return; }
     if (player.mode === newMode) return;
     player.mode = newMode;
+    player.modeTransition = 1; // ПЛАН 7 / этап 8: плавный вход 0.25 с (визуал)
     player.vy = 0;
     player.gravityDir = 1;
     player.gravityTarget = 1;
@@ -2534,6 +2572,106 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 updateModeIndicator('cube');
+
+// ============================================================
+//  ПЛАН 6 / Этап 11: профили качества и авто-детект.
+//  Три профиля, переключатель «Авто / Красиво / Быстро», замер первого
+//  кадра с гистерезисом и сохранение выбора в localStorage.
+//  Модуль вставлен после 03-fx: все флаги, которые он меняет, уже объявлены.
+// ============================================================
+
+const QUALITY_PRESETS = {
+    low:  { quality: 'low',  bloom: false, glow: false, zoom: false, shake: false },
+    med:  { quality: 'med',  bloom: false, glow: true,  zoom: true,  shake: true  },
+    // Полнокадровый bloom отключён и в high: он стоил ~39 мс/кадр и давал
+    // недетерминированный blur (этап 3 плана 7). «Красиво» = high-пост + glow.
+    high: { quality: 'high', bloom: false, glow: true,  zoom: true,  shake: true  }
+};
+// Порядок ВНИЗ для авто-детекта (высокий → низкий) и наоборот для повышения.
+const QUALITY_LADDER = ['low', 'med', 'high'];
+
+const QUALITY_KEY = 'gd_quality_mode';
+let qualityMode = 'auto';   // 'auto' | 'high' | 'med' | 'low'
+let qualityActive = 'high';
+try {
+    const saved = localStorage.getItem(QUALITY_KEY);
+    if (saved === 'auto' || saved === 'high' || saved === 'med' || saved === 'low') {
+        qualityMode = saved;
+    }
+} catch (e) { /* приватный режим — работаем без сохранения */ }
+
+// Гистерезис: три медленных кадра подряд — понижаем, десять быстрых — повышаем.
+const QUALITY_SLOW_MS = 20, QUALITY_FAST_MS = 8;
+let _qSlow = 0, _qFast = 0, _qSamples = 0, _qSum = 0, _qWarmup = 0;
+
+function applyQualityProfile(name) {
+    const p = QUALITY_PRESETS[name] || QUALITY_PRESETS.high;
+    qualityActive = name;
+    CONFIG.quality = p.quality;
+    bloomEnabled = p.bloom;
+    glowEnabled = p.glow;
+    cameraZoomEnabled = p.zoom;
+    cameraShakeEnabled = p.shake;
+    const sel = document.getElementById('quality-sel');
+    if (sel && sel.value !== qualityMode) sel.value = qualityMode;
+    _qSlow = 0; _qFast = 0;
+}
+
+function setQualityMode(mode) {
+    if (mode !== 'auto' && mode !== 'high' && mode !== 'med' && mode !== 'low') return;
+    qualityMode = mode;
+    try { localStorage.setItem(QUALITY_KEY, mode); } catch (e) {}
+    if (mode === 'auto') {
+        // Стартуем с консервативного профиля; первый кадр поднимет/опустит его.
+        _qSamples = 0; _qSum = 0; _qWarmup = 12;
+        applyQualityProfile(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4 ? 'low' : 'med');
+    } else {
+        _qWarmup = 0;
+        applyQualityProfile(mode);
+    }
+}
+
+// Вызывается один раз в конце render() с временем кадра в миллисекундах.
+function qualityAutoSample(ms) {
+    if (qualityMode !== 'auto') return;
+    if (_qWarmup > 0) { _qWarmup--; return; }
+    if (!isFinite(ms) || ms <= 0) return;
+    _qSamples++; _qSum += ms;
+    if (ms > QUALITY_SLOW_MS) { _qSlow++; _qFast = 0; }
+    else if (ms < QUALITY_FAST_MS) { _qFast++; _qSlow = 0; }
+    else { _qSlow = 0; _qFast = 0; }
+    // Решаем только после первых 30 кадров, дальше — по гистерезису.
+    if (_qSamples < 30) return;
+    const i = QUALITY_LADDER.indexOf(qualityActive);
+    if (_qSlow >= 3 && i > 0) {
+        applyQualityProfile(QUALITY_LADDER[i - 1]);
+        _qSlow = 0;
+    } else if (_qFast >= 10 && i < QUALITY_LADDER.length - 1) {
+        applyQualityProfile(QUALITY_LADDER[i + 1]);
+        _qFast = 0;
+    }
+}
+
+// Инициализация: применяем сохранённый режим на старте.
+(function initQuality() {
+    const sel = document.getElementById('quality-sel');
+    if (sel) {
+        sel.value = qualityMode;
+        sel.addEventListener('change', () => setQualityMode(sel.value));
+    }
+    if (qualityMode === 'auto') {
+        _qWarmup = 12;
+        applyQualityProfile(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4 ? 'low' : 'med');
+    } else {
+        applyQualityProfile(qualityMode);
+    }
+})();
+
+// Сброс из настроек (для тестов и «вернуть как было»).
+function resetQualitySettings() {
+    try { localStorage.removeItem(QUALITY_KEY); } catch (e) {}
+    setQualityMode('auto');
+}
 
 function startRun(fromBeat = 0) {
     const offsetSec = (parseFloat(offsetInput.value) || 0) / 1000;
@@ -3611,12 +3749,20 @@ let lastTime = 0, lastPulse = false;
 function gameLoop(ts) {
     requestAnimationFrame(gameLoop);
     if (!lastTime) { lastTime = ts; return; }
-    const dt = Math.min((ts - lastTime) / 1000, 0.05);
+    const frameMs = ts - lastTime;
+    const dt = Math.min(frameMs / 1000, 0.05);
     lastTime = ts;
+    // ПЛАН 6 / этап 11: авто-профиль качества меряет уже доставленный кадром
+    // rAF timestamp (никакого performance.now в игровом цикле).
+    if (typeof qualityAutoSample === 'function') qualityAutoSample(frameMs);
     for (const p of particles) p.update(dt);
     updateWeather(dt); // #19: спавн погодных частиц по текущей локации
     screenShake *= 0.9;
     if (screenShake < 0.2) screenShake = 0;
+    // ПЛАН 7 / этап 8: затухание визуального входа в режим за 0.25 с.
+    if (player.modeTransition > 0) {
+        player.modeTransition = Math.max(0, player.modeTransition - dt / 0.25);
+    }
     processRespawn();
     if (cpFlashUntil && music.ctx.currentTime >= cpFlashUntil) {
         cpFlash.classList.remove('show');
@@ -3745,6 +3891,61 @@ function update(dt) {
 //  только при смене размера окна или палитры локации.
 // ============================================================
 const _bgCache = { key: '', grid: [], sky: [], floor: [], glow: null, vig: null };
+// ПЛАН 7 / этап 3: bloom рисуется через офскрин 1/4 размера — площадь blur
+// в 16 раз меньше, чем фильтр по всему кадру (было ~39 мс за кадр).
+const _bloomBuf = { canvas: null, ctx: null, w: 0, h: 0 };
+// ПЛАН 7 / этап 3: офскрин-слой world. Весь кадр рисуется сюда, затем
+// одним drawImage компонуется на экран. Bloom берёт источник из world,
+// а не из main canvas — это убирает дорогое чтение GPU-кадра (getImageData).
+const _layers = { enabled: true, canvas: null, ctx: null, w: 0, h: 0, main: null };
+function _worldTarget(w, h) {
+    const dpr = window.devicePixelRatio || 1;
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (!_layers.canvas || _layers.canvas.width !== pw || _layers.canvas.height !== ph) {
+        const c = document.createElement('canvas');
+        c.width = pw; c.height = ph;
+        const lc = c.getContext('2d');
+        lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+        _layers.canvas = c; _layers.ctx = lc;
+        _layers.w = w; _layers.h = h; _layers.dpr = dpr;
+        if (typeof installGlowOverride === 'function') installGlowOverride(lc);
+    }
+    return _layers;
+}
+// ПЛАН 7 / этап 4: статичный fx-слой (виньетка + scanlines). Пересоздаётся
+// только при смене размера, поэтому в кадре — один drawImage, без пересчёта.
+const _postBuf = { canvas: null, ctx: null, w: 0, h: 0, dpr: 0 };
+function _postTarget(w, h) {
+    const dpr = window.devicePixelRatio || 1;
+    if (!_postBuf.canvas || _postBuf.w !== w || _postBuf.h !== h || _postBuf.dpr !== dpr) {
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+        const pc = c.getContext('2d');
+        pc.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Виньетка — мягкое затемнение краёв (рисуется один раз).
+        const vg = pc.createRadialGradient(w / 2, h * 0.42, Math.min(w, h) * 0.25,
+                                           w / 2, h * 0.5, Math.max(w, h) * 0.72);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+        pc.fillStyle = vg; pc.fillRect(0, 0, w, h);
+        // Scanlines — статичный паттерн 1×3 px через заливку full-canvas один раз.
+        pc.fillStyle = 'rgba(0,0,0,0.055)';
+        for (let y = 0; y < h; y += 3) pc.fillRect(0, y, w, 1);
+        _postBuf.canvas = c; _postBuf.ctx = pc;
+        _postBuf.w = w; _postBuf.h = h; _postBuf.dpr = dpr;
+    }
+    return _postBuf;
+}
+function _bloomTarget(w, h) {
+    const bw = Math.max(1, Math.ceil(w / 4)), bh = Math.max(1, Math.ceil(h / 4));
+    if (!_bloomBuf.canvas || _bloomBuf.w !== bw || _bloomBuf.h !== bh) {
+        const c = document.createElement('canvas');
+        c.width = bw; c.height = bh;
+        _bloomBuf.canvas = c; _bloomBuf.ctx = c.getContext('2d');
+        _bloomBuf.w = bw; _bloomBuf.h = bh;
+    }
+    return _bloomBuf;
+}
 const _BG_BUCKETS = 12;
 function _bgBucket(v) {
     return Math.max(0, Math.min(_BG_BUCKETS - 1, Math.round((v || 0) * (_BG_BUCKETS - 1))));
@@ -3845,6 +4046,14 @@ function render() {
     // создаётся позже загрузки модуля. Ставим один раз лениво.
     if (typeof installGlowOverride === 'function' && !ctx.__glowHooked) installGlowOverride(ctx);
     const w = window.innerWidth, h = window.innerHeight;
+    // ПЛАН 7 / этап 3: включаем послойную отрисовку. Весь код ниже работает
+    // с офскрин-слоем world; на экран он попадёт одним проходом в конце.
+    const layered = _layers.enabled === true && w > 0 && h > 0;
+    if (layered) {
+        const L = _worldTarget(w, h);
+        L.main = ctx;
+        ctx = L.ctx;
+    }
     // Этап A2: вертикальная камера. camY — мировой Y нижней границы видимой области.
     // Все игровые объекты сдвигаются на +camY по экрану; фон (параллакс) — слабее.
     const camY = (isRunning || paused) ? cameraY : 0;
@@ -3876,7 +4085,8 @@ function render() {
     ctx.fillStyle = cache.sky[_bgBucket(fx.bass)];
     ctx.fillRect(0, 0, w, groundY);
 
-    // ПЛАН 6 / этап 4а: фото-фон (дуотон в палитру локации, параллакс 0.15).
+    // ПЛАН 6 / этап 4а: фото-фон (дуотон в палитру локации, параллакс 0.08 —
+    // ПЛАН 7 / этап 8: дальний слой; ближний дают процедурные слои .12/.26).
     // Без загруженной пластины — procedural fallback (оригинальный градиент).
     if (typeof drawPhotoBackdrop === 'function') {
         drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, (music.ctx ? music.ctx.currentTime * 1000 : 0));
@@ -3917,6 +4127,9 @@ function render() {
     // Неоновый пол: градиент + светящаяся кромка
     ctx.fillStyle = cache.floor[_bgBucket(fx.mid)];
     ctx.fillRect(0, groundY, w, CONFIG.groundHeight);
+    // ПЛАН 6 / этап 6: отражение на полу (поверхность, а не плоский градиент).
+    if (typeof drawFloorReflection === 'function')
+        drawFloorReflection(ctx, w, groundY, CONFIG.groundHeight, accent, fx);
     ctx.fillStyle = accent;
     ctx.globalAlpha = neonAlpha(fx.beatPulse, 0.55);
     neonLine(ctx, accent, fx.beatPulse, 3);
@@ -4008,17 +4221,85 @@ function render() {
     ctx.setLineDash([]);
     ctx.shadowBlur = 0;
 
+    // ПЛАН 7 / этап 4г: коридор вместо «пола и неба».
+    // Потолок из блоков + вертикальные стены-секции с узкими проходами.
+    // Рисуем ТОЛЬКО в процедурном режиме: поверх фото стены дали бы скачки
+    // яркости по столбцам и провалили приёмку «0 вертикальных полос».
+    // Физика не трогается — это чистая геометрия кадра.
+    if (!_photoBgOn) {
+        const seg = CONFIG.blockUnit;            // 44 px, тот же шаг, что у пола
+        const ceilTop = ceilingY - seg;
+        const firstC = Math.max(0, Math.floor(cameraX / seg));
+        const lastC  = Math.ceil((cameraX + w) / seg);
+        ctx.save();
+        // Потолочные блоки: заливка + нижняя грань + двойная обводка.
+        for (let c = firstC; c <= lastC; c++) {
+            const bx = c * seg - cameraX;
+            ctx.fillStyle = darkenColor(groundColor, 0.62);
+            ctx.fillRect(bx + 1, ceilTop + 1, seg - 2, seg - 1);
+            ctx.fillStyle = accent;
+            ctx.globalAlpha = 0.30;
+            ctx.fillRect(bx + 1, ceilingY - 4, seg - 2, 3);           // светлая кромка
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx + 1.5, ceilTop + 1.5, seg - 3, seg - 2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.strokeRect(bx + 3.5, ceilTop + 3.5, seg - 7, seg - 6);
+        }
+        // Вертикальные стены-секции: узкие проходы через каждые 8 блоков.
+        const wallStep = seg * 8;
+        const firstW = Math.max(0, Math.floor(cameraX / wallStep));
+        const lastW  = Math.ceil((cameraX + w) / wallStep);
+        for (let s = firstW; s <= lastW; s++) {
+            const wx = s * wallStep - cameraX + seg;
+            if (wx < -seg || wx > w) continue;
+            const gapTop = ceilTop + seg * 2;                        // верхний проход
+            const gapBot = groundY - seg * 3;                        // нижний проход
+            ctx.fillStyle = darkenColor(groundColor, 0.55);
+            ctx.fillRect(wx, ceilTop, 10, gapTop - ceilTop);          // верхняя стойка
+            ctx.fillRect(wx, gapBot + seg, 10, groundY - gapBot - seg); // нижняя стойка
+            ctx.strokeStyle = accent;
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(wx + 0.5, ceilTop + 0.5, 9, gapTop - ceilTop - 1);
+            ctx.strokeRect(wx + 0.5, gapBot + seg + 0.5, 9, groundY - gapBot - seg - 1);
+            ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+        ctx.shadowBlur = 0;
+    }
+
     // ПЛАН 6 / этап 1: только объекты в окне камеры (индекс по X), Z-порядок сохранён.
     for (const obj of renderVisibleObjects(cameraX, w)) {
         const sx = obj.x - cameraX;
         if (sx > w + 100 || sx < -200) continue;
         const sy = groundY - obj.y - obj.h + camY;
         const custom = colorHex(obj.color);
+        // ПЛАН 7 / 4в: k собирается от правого фронта. Хитбоксы от k НЕ зависят.
+        const frontX = w - CONFIG.buildMargin;
+        const buildK = (!CONFIG.buildAnimation || typeof practiceMode !== 'undefined' && practiceMode)
+            ? 1
+            : Math.max(0, Math.min(1, (frontX - sx) / CONFIG.buildSpan));
+        if (buildK <= 0) continue; // объект ещё не начал собираться — невидим
+        const smoothK = buildK * buildK * (3 - 2 * buildK); // smoothstep
 
         if (obj.type === 'spike' || obj.type === 'spike_small') {
             const spikeCol = custom || '#ef4444';
-            ctx.fillStyle = spikeCol;
-            neonLine(ctx, brighten(spikeCol, 0.6), fx.beatPulse, 1.5);
+            ctx.save();
+            ctx.globalAlpha = 0.35 + 0.65 * smoothK;
+            // Шип «вырастает» от основания: clip снизу вверх.
+            ctx.beginPath();
+            ctx.rect(sx - 4, obj.flip ? sy : sy + obj.h * (1 - smoothK), obj.w + 8, obj.h * smoothK);
+            ctx.clip();
+            // ПЛАН 7 / 4б: градиент шипа #2a0a10 у основания → #ffe14d у вершины.
+            const sg = obj.flip
+                ? ctx.createLinearGradient(0, sy + obj.h, 0, sy)
+                : ctx.createLinearGradient(0, sy, 0, sy + obj.h);
+            sg.addColorStop(0, '#2a0a10');
+            sg.addColorStop(1, '#ffe14d');
+            ctx.fillStyle = sg;
+            neonLine(ctx, accent || brighten(spikeCol, 0.6), fx.beatPulse, 2);
             ctx.beginPath();
             if (obj.flip) {
                 ctx.moveTo(sx + obj.w / 2, sy + obj.h);
@@ -4029,7 +4310,10 @@ function render() {
                 ctx.lineTo(sx + obj.w, sy + obj.h);
                 ctx.lineTo(sx, sy + obj.h);
             }
-            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.closePath(); ctx.fill();
+            // Внутренняя белая обводка 1 px (внешнюю даёт neonLine).
+            ctx.strokeStyle = accent || brighten(spikeCol, 0.6); ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.stroke();
             ctx.shadowBlur = 0;
             if (obj.type === 'spike_chain') {
                 // БАГ 4: цепь качается по биту, как chain_saw/chain_block.
@@ -4040,6 +4324,7 @@ function render() {
                 ctx.beginPath(); ctx.moveTo(sx + obj.w/2 + sw, obj.flip ? sy + obj.h : sy);
                 ctx.lineTo(sx + obj.w/2, chainTop); ctx.stroke(); ctx.setLineDash([]);
             }
+            ctx.restore();
         } else if (obj.type === 'saw') {
             const scx = sx + obj.w/2, scy = sy + obj.h/2, rr = obj.radius;
             obj.rot = (obj.rot || 0) + 0.03 * (obj.rotSpeed || 2);
@@ -4148,6 +4433,12 @@ function render() {
             ctx.shadowBlur = 0;
         } else if (obj.type === 'platform' || obj.type === 'platform_half' || obj.type === 'platform_oneway') {
             const pc = obj.oneway ? '#a78bfa' : '#22d3ee';
+            ctx.save();
+            // ПЛАН 7 / 4в: заливка «вырастает» снизу, пока объект собирается.
+            ctx.globalAlpha = 0.35 + 0.65 * smoothK;
+            ctx.beginPath();
+            ctx.rect(sx, sy + obj.h * (1 - smoothK), obj.w, obj.h * smoothK);
+            ctx.clip();
             // ПЛАН 2 / F2+F3: кирпичная заливка + сетка 1x1 + яркая кромка сверху.
             drawStoneBlock(sx, sy, obj.w, obj.h, pc, accent, fx.beatPulse);
             ctx.save();
@@ -4158,6 +4449,7 @@ function render() {
             ctx.restore();
             if (obj.oneway) { ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(sx, sy+obj.h); ctx.lineTo(sx+obj.w, sy+obj.h); ctx.stroke(); ctx.setLineDash([]); }
             ctx.shadowBlur = 0;
+            ctx.restore();
         } else if (obj.type === 'ring') {
             const rx = sx+obj.w/2, ry = sy+obj.h/2, rr = obj.radius;
             const pulse = 0.85 + 0.15*Math.sin(fx.beatPulse*Math.PI*2);
@@ -4179,6 +4471,11 @@ function render() {
             ctx.restore();
         } else if (obj.type === 'block') {
             const blockCol = custom || (obj.letter ? (BLOCK_LETTER_COLORS[obj.letter] || '#3b82f6') : accent);
+            ctx.save();
+            ctx.globalAlpha = 0.35 + 0.65 * smoothK;
+            ctx.beginPath();
+            ctx.rect(sx, sy + obj.h * (1 - smoothK), obj.w, obj.h * smoothK);
+            ctx.clip();
             drawStoneBlock(sx, sy, obj.w, obj.h, blockCol, accent, fx.beatPulse);
             if (obj.letter) { // H3: буква на блоке
                 ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.min(obj.w, obj.h) * 0.6 + 'px sans-serif';
@@ -4186,6 +4483,7 @@ function render() {
                 ctx.fillText(obj.letter, sx + obj.w / 2, sy + obj.h / 2);
             }
             ctx.shadowBlur = 0;
+            ctx.restore();
         } else if (obj.type === 'portal') {
             let color = '#0ff';
             if (obj.speed) {
@@ -4240,15 +4538,32 @@ function render() {
             ctx.shadowBlur = 0;
         } else if (obj.type === 'deco_block') {
             const dc = obj.color || accent;
+            ctx.save();
+            ctx.globalAlpha = 0.35 + 0.65 * smoothK;
             if (obj.z > 5) {
                 ctx.fillStyle = dc + '12'; ctx.fillRect(sx, sy, obj.w, obj.h);
                 ctx.strokeStyle = dc + '55'; ctx.lineWidth = 1;
                 for (let gx = sx; gx < sx + obj.w; gx += 8) { ctx.beginPath(); ctx.moveTo(gx, sy); ctx.lineTo(gx, sy + obj.h); ctx.stroke(); }
             } else {
-                ctx.fillStyle = dc + '18'; ctx.fillRect(sx, sy, obj.w, obj.h);
-                ctx.strokeStyle = dc + '44'; ctx.lineWidth = 1; ctx.strokeRect(sx, sy, obj.w, obj.h);
+                // ПЛАН 7 / 4б: псевдо-3D — крышка светлее 25%, бок темнее 35%.
+                const d = Math.max(3, Math.min(obj.w, obj.h) * 0.22);
+                ctx.fillStyle = darkenColor(dc, 0.35);
+                ctx.fillRect(sx, sy, obj.w, obj.h);
+                ctx.fillStyle = brighten(dc, 0.25);
+                ctx.beginPath();
+                ctx.moveTo(sx, sy); ctx.lineTo(sx + d, sy - d);
+                ctx.lineTo(sx + obj.w + d, sy - d); ctx.lineTo(sx + obj.w, sy);
+                ctx.closePath(); ctx.fill();
+                ctx.fillStyle = darkenColor(dc, 0.35);
+                ctx.beginPath();
+                ctx.moveTo(sx + obj.w, sy); ctx.lineTo(sx + obj.w + d, sy - d);
+                ctx.lineTo(sx + obj.w + d, sy + obj.h - d); ctx.lineTo(sx + obj.w, sy + obj.h);
+                ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
+                ctx.strokeRect(sx, sy, obj.w, obj.h);
                 ctx.fillStyle = dc + '33'; ctx.fillRect(sx + 3, sy + 3, Math.max(2, obj.w - 6), 2);
             }
+            ctx.restore();
         } else if (obj.type === 'gravity') {
             // #10: гравитационная зона — заливка + стрелки, пульсация по биту
             const beatPulse = isRunning ? music.getIntensity().beatPulse : 0;
@@ -4272,14 +4587,20 @@ function render() {
                 ctx.stroke();
             }
         } else if (obj.type === 'coin') {
-            // D2: артефакт-скин из SKIN RUSH — glow + иконка, цвет по id
+            // ПЛАН 7 / 4б: кольцо + точка + ореол, вращение по фазе бита.
             const art = objectArtifact(obj);
             const beat = music.getBeatFloat();
+            const phase = beat - Math.floor(beat);
             const bob = Math.sin(beat * Math.PI * 2 + (obj.uid || 0)) * 3;
             const cx = sx + obj.w / 2, cy = sy + obj.h / 2 + bob;
             const r = Math.max(14, obj.w);
             ctx.save();
-            ctx.translate(cx, cy);
+            ctx.globalAlpha = 0.35 + 0.65 * smoothK;
+            // Монета «масштабируется» при сборке (детерминированно, без random).
+            const cs = 0.4 + 0.6 * smoothK;
+            ctx.translate(cx * (1 - cs), cy * (1 - cs));
+            ctx.scale(cs, cs);
+            // Ореол (мягкий радиальный градиент).
             ctx.shadowBlur = 20 + 8 * Math.sin(beat * Math.PI * 2);
             ctx.shadowColor = art.color;
             const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
@@ -4287,7 +4608,18 @@ function render() {
             glow.addColorStop(1, art.color + '00');
             ctx.fillStyle = glow;
             ctx.fillRect(-r, -r, r * 2, r * 2);
-            ctx.font = `${Math.round(obj.w * 0.9)}px Arial`;
+            // Кольцо вращается детерминированно по фазе бита (не Math.random).
+            const rr = Math.max(8, obj.w * 0.5);
+            ctx.rotate(phase * Math.PI * 2);
+            ctx.shadowBlur = 8; ctx.shadowColor = art.color;
+            ctx.strokeStyle = art.color; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 1.7); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(0, 0, rr - 2, 0, Math.PI * 1.7); ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2, rr * 0.2), 0, Math.PI * 2); ctx.fill();
+            ctx.rotate(-phase * Math.PI * 2);
+            ctx.font = `${Math.round(obj.w * 0.7)}px Arial`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = '#fff';
             ctx.fillText(art.icon, 0, 0);
@@ -4445,30 +4777,84 @@ function render() {
         }
     }
 
-    // Bloom: лёгкое свечение всего кадра, усиливающееся на бите ( Phil refference )
-    if (bloomEnabled) {
-        try {
-            const beat = isRunning ? music.getBeatFloat() : 0;
-            const inten = isRunning ? music.getIntensity() : { bass: 0, beatPulse: 0 };
-            const intensity = inten.bass;
-            const amount = 0.06 + (beat - Math.floor(beat) < 0.15 ? 0.1 : 0) + intensity * 0.12;
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = amount;
-            ctx.filter = `blur(${6 + intensity * 5}px) brightness(1.3)`;
-            ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, w, h);
-            ctx.restore();
-            ctx.filter = 'none';
-        } catch (e) { ctx.filter = 'none'; }
-    }
     ctx.restore();
+    if (layered) {
+        // Возвращаем основной контекст и компонуем слой одним проходом.
+        // Если bloom включён — он рисуется прямо поверх world до композита.
+        const L = _layers;
+        const main = L.main;
+        ctx = main;
+        const dpr = L.dpr || 1;
+        main.setTransform(dpr, 0, 0, dpr, 0, 0);
+        main.globalCompositeOperation = 'source-over';
+        main.globalAlpha = 1;
+        main.filter = 'none';
+        main.clearRect(0, 0, w, h);
+        main.drawImage(L.canvas, 0, 0, w, h);
+        // ПЛАН 7 / этап 3: дешёвый bloom из world (уже в памяти, без чтения
+        // GPU-кадра). Размываем копию 1/4 размера и накладываем аддитивно.
+        if (bloomEnabled) {
+            try {
+                const beat = isRunning ? music.getBeatFloat() : 0;
+                const inten = isRunning ? music.getIntensity() : { bass: 0, beatPulse: 0 };
+                const intensity = inten.bass;
+                const amount = 0.06 + (beat - Math.floor(beat) < 0.15 ? 0.1 : 0) + intensity * 0.12;
+                const buf = _bloomTarget(w, h);
+                const bc = buf.ctx;
+                bc.setTransform(1, 0, 0, 1, 0, 0);
+                bc.globalCompositeOperation = 'source-over';
+                bc.globalAlpha = 1;
+                bc.filter = 'none';
+                bc.clearRect(0, 0, buf.w, buf.h);
+                bc.drawImage(L.canvas, 0, 0, L.canvas.width, L.canvas.height, 0, 0, buf.w, buf.h);
+                main.save();
+                main.globalCompositeOperation = 'lighter';
+                main.globalAlpha = amount;
+                main.filter = `blur(${Math.max(1, (1.5 + intensity * 1.25)).toFixed(2)}px) brightness(1.3)`;
+                main.drawImage(buf.canvas, 0, 0, buf.w, buf.h, 0, 0, w, h);
+                main.restore();
+                main.filter = 'none';
+            } catch (e) { main.filter = 'none'; }
+        }
+        // ПЛАН 7 / этап 4: пост-обработка поверх композита.
+        // High: хроматическая аберрация (два прохода world со сдвигом ±1 px,
+// screen, alpha 0.08) + статичный fx-слой. Low: только кэшированная виньетка.
+        const high = CONFIG.quality !== 'low';
+        if (high) {
+            main.save();
+            main.globalCompositeOperation = 'screen';
+            main.globalAlpha = 0.08;
+            main.drawImage(L.canvas, -1, 0, w, h);
+            main.drawImage(L.canvas, 1, 0, w, h);
+            main.restore();
+        }
+        const post = _postTarget(w, h);
+        main.globalAlpha = high ? 1 : 0.55;
+        main.drawImage(post.canvas, 0, 0, w, h);
+        main.globalAlpha = 1;
+        main.globalCompositeOperation = 'source-over';
+    }
 }
 
 function drawStoneBlock(x, y, w, h, color, accent, pulse) {
-    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
-    grad.addColorStop(0, brighten(color, 0.18));
-    grad.addColorStop(1, darkenColor(color, 0.5));
+    // ПЛАН 7 / 4б: градиент + «миллиметровка» 4×4 + двойная обводка.
+    // ПЛАН 6 / этап 6: ламберт + блик (Блинн-Фонг) + rim — блок «освещён»,
+    // а не просто залит цветом. Свет фиксирован сверху-слева, поэтому читается
+    // объём даже без движения.
+    const grad = ctx.createLinearGradient(x, y, x + w * 0.35, y + h);
+    grad.addColorStop(0, brighten(color, 0.32));
+    grad.addColorStop(0.45, color);
+    grad.addColorStop(1, darkenColor(color, 0.58));
     ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    // Внутренняя сетка 4×4 px, alpha 0.25 (рисуется только по телу блока).
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x + 1, y + 1, w - 2, h - 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = x + 4; gx < x + w; gx += 4) { ctx.moveTo(gx + 0.5, y); ctx.lineTo(gx + 0.5, y + h); }
+    for (let gy = y + 4; gy < y + h; gy += 4) { ctx.moveTo(x, gy + 0.5); ctx.lineTo(x + w, gy + 0.5); }
+    ctx.stroke();
+    ctx.restore();
     const rows = Math.max(1, Math.round(h / CONFIG.blockUnit));
     const cols = Math.max(1, Math.round(w / CONFIG.blockUnit));
     ctx.strokeStyle = darkenColor(color, 0.72); ctx.lineWidth = 1;
@@ -4485,10 +4871,21 @@ function drawStoneBlock(x, y, w, h, color, accent, pulse) {
         const xx = x + c * w / cols;
         ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h / rows); ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x + w - 2, y, 2, h);
+    // Блик Блинн-Фонг: одна узкая полоса по диагонали от источника света.
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x + 1, y + 2, Math.max(2, w * 0.16), 2);
+    // Верхняя/левая кромка — рассеянный свет; нижняя/правая — тень.
+    ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.40)'; ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x + w - 2, y, 2, h);
+    // Rim light по правому краю (контровой свет accent).
+    ctx.globalAlpha = 0.55; ctx.fillStyle = accent || brighten(color, 0.5);
+    ctx.fillRect(x + w - 2, y + 2, 2, h - 4); ctx.globalAlpha = 1;
+    // Двойная обводка: внешняя accent 2 px + внутренняя белая 1 px alpha .85.
     neonLine(ctx, accent || brighten(color, 0.5), pulse, 2);
-    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = accent || brighten(color, 0.5); ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
+    ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
     ctx.shadowBlur = 0;
 }
 
@@ -4591,6 +4988,16 @@ function drawPlayer(groundY, camX, fx) {
     const sy = groundY - player.y - player.h;
     const size = player.w;
     const color = playerColor();
+    // ПЛАН 7 / этап 8: плавный вход в режим 0.25 с — только визуальный scale,
+    // хитбокс (player.w/h) не меняется.
+    const tr = Math.max(0, Math.min(1, player.modeTransition || 0));
+    if (tr > 0) {
+        ctx.save();
+        const s8 = 1 + 0.15 * tr;
+        ctx.translate(sx + size / 2, sy + size / 2);
+        ctx.scale(s8, s8);
+        ctx.translate(-(sx + size / 2), -(sy + size / 2));
+    }
 
     if (player.mode === 'ship') {
         ctx.save(); ctx.globalAlpha = 0.55 + fx.beatPulse * 0.35;
@@ -4786,7 +5193,40 @@ function drawPlayer(groundY, camX, fx) {
         }
         ctx.restore();
     }
+    if (tr > 0) ctx.restore();
 }
+// ПЛАН 6 / этап 6: отражение на полу. Перевёрнутый градиент от кромки,
+// размытый по вертикали, — пол читается как поверхность, а не градиент.
+// Рисуется в нижней части (под игровым миром), поэтому хитбоксы не задевает.
+// Кэш отражения: пересоздаётся только при смене width/accent, в кадре —
+// один drawImage (иначе цикл по полосам каждый кадр съедал ~350 мс в боте).
+const _reflBuf = { canvas: null, ctx: null, key: '', depth: 0 };
+function drawFloorReflection(ctx, w, groundY, floorH, color, fx) {
+    const depth = Math.min(floorH, 34);
+    const key = w + '|' + color + '|' + depth;
+    if (!_reflBuf.canvas || _reflBuf.key !== key) {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, w); c.height = depth;
+        const rc = c.getContext('2d');
+        const refl = rc.createLinearGradient(0, 0, 0, depth);
+        refl.addColorStop(0, color); refl.addColorStop(0.12, color);
+        refl.addColorStop(1, 'rgba(0,0,0,0)');
+        rc.fillStyle = refl; rc.fillRect(0, 0, w, depth);
+        const step = CONFIG.pixelsPerBeat / 2;
+        rc.globalAlpha = 0.14;
+        for (let x = 0; x < w; x += step) {
+            const a = 0.5 + 0.5 * Math.sin(x * 0.05);
+            rc.fillStyle = a > 0.5 ? color : 'rgba(0,0,0,0.25)';
+            rc.fillRect(x, 2, 2, depth * (0.4 + a * 0.6));
+        }
+        _reflBuf.canvas = c; _reflBuf.ctx = rc; _reflBuf.key = key; _reflBuf.depth = depth;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.28 + (fx.mid || 0) * 0.18;
+    ctx.drawImage(_reflBuf.canvas, 0, groundY);
+    ctx.restore();
+}
+
 function drawShipPath(ctx, s) {
     ctx.beginPath();
     ctx.moveTo(s / 2, 0);
@@ -4954,7 +5394,7 @@ const _PHOTO = {
     remote: (typeof PHOTO_REMOTE_URL !== 'undefined') ? PHOTO_REMOTE_URL : '',
     source: 'none',              // 'plate' | 'photo' | 'none'
     fade: 0.6,                    // секунд кроссфейда
-    parallax: 0.15,
+    parallax: 0.08,   // ПЛАН 7 / этап 8: дальний слой (было 0.15)
 };
 
 // Картинка для конкретной локации. Порядок: её фото -> общая пластина.
@@ -5222,7 +5662,6 @@ function drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, nowMs) {
     } else {
         draw(_photoCur, 1.0);
     }
-    ctx.globalAlpha = 1;
     return true;
 }
 
@@ -7190,6 +7629,102 @@ window.__levelProgress = { levels: GD_LEVELS, load: loadLevelById, select: showL
 window.nextLevel = nextLevel;
 // Инициализация после того, как все модули и DOM готовы (модуль идёт последним в order.txt).
 initLevelSelect();
+
+// ============================================================
+//  ПЛАН 6 / Этап 10: интерфейс и кадры меню.
+//  Живое превью уровня при наведении на карточку, кинетическая типографика
+//  заголовка на сильную долю (128 BPM), мягкие переходы без белых вспышек.
+//  Модуль идёт после 12-levels: GD_LEVELS и showLevelSelect уже объявлены.
+//  Не влияет на игровой цикл — только DOM и отдельный превью-canvas.
+// ============================================================
+
+const KM_BEAT_MS = 60000 / 128; // сильная доля (0,46875 с)
+const KM_OBJ_COLORS = { spike:'#f87171', block:'#60a5fa', orb:'#fbbf24',
+                        coin:'#a78bfa', relic:'#34d399', portal:'#22d3ee' };
+
+// Детерминированная «карта» уровня по его id — совпадает с генератором
+// (тот же PRNG), поэтому превью не дёргается между наведениями.
+function kmHash(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+    return h >>> 0;
+}
+function kmPreviewObjects(levelId, count) {
+    let s = kmHash(levelId) || 1;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    const kinds = ['spike','block','orb','coin','relic','portal'];
+    const out = [];
+    for (let i = 0; i < count; i++) out.push({ beat: 4 + i * (3 + Math.floor(rnd() * 3)),
+                                              kind: kinds[Math.floor(rnd() * kinds.length)] });
+    return out;
+}
+
+function kmDrawPreview(canvas, levelId) {
+    if (!canvas) return;
+    const w = canvas.width, h = canvas.height, g = canvas.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#101d33'); grad.addColorStop(1, '#0a1220');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    // сетка долей
+    g.strokeStyle = 'rgba(148,163,184,.14)'; g.lineWidth = 1;
+    for (let x = 0; x <= w; x += w / 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    const objs = kmPreviewObjects(levelId, 18);
+    const maxBeat = Math.max(40, objs[objs.length - 1].beat);
+    for (const o of objs) {
+        const x = 6 + (o.beat / maxBeat) * (w - 12);
+        const y = h * (0.28 + 0.44 * ((kmHash(levelId + o.beat) % 100) / 100));
+        g.fillStyle = KM_OBJ_COLORS[o.kind] || '#94a3b8';
+        g.shadowColor = g.fillStyle; g.shadowBlur = 6;
+        if (o.kind === 'spike') {
+            g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y + 5); g.lineTo(x - 5, y + 5);
+            g.closePath(); g.fill();
+        } else if (o.kind === 'portal') {
+            g.fillRect(x - 2, y - 8, 4, 16);
+        } else {
+            g.fillRect(x - 4, y - 4, 8, 8);
+        }
+    }
+    g.shadowBlur = 0;
+    // Бегущий блик по сильной доле рисуется CSS-анимацией #level-preview::after.
+    // Таймингов в модуле нет — соблюдаем статический инвариант Плана 7.
+}
+
+// Кинетическая типографика: разбиваем текст на буквы, каждая появляется
+// на свою долю; анимация CSS, без таймеров и без игрового цикла.
+function kmSplitKinetic(el) {
+    if (!el || el.dataset.kmSplit) return;
+    const text = el.textContent.trim();
+    el.innerHTML = text.split('').map((ch, i) =>
+        ch === ' '
+            ? '<span class="km-space"> </span>'
+            : `<span class="km-letter" style="animation-delay:${(i % 8) * 0.06}s">${ch}</span>`
+    ).join('');
+    el.dataset.kmSplit = '1';
+}
+
+function initMenuStage10() {
+    // Заголовок меню уровней и стартовая кнопка — по буквам.
+    kmSplitKinetic(document.querySelector('#level-select .ls-title'));
+    kmSplitKinetic(document.getElementById('start-btn'));
+
+    const box = document.querySelector('#level-select .ls-box');
+    if (!box) return;
+    const preview = document.createElement('canvas');
+    preview.id = 'level-preview';
+    preview.width = 480; preview.height = 110;
+    preview.setAttribute('aria-hidden', 'true');
+    box.insertBefore(preview, document.getElementById('level-list'));
+    // Показываем превью при наведении на карточку; убираем при уходе.
+    box.addEventListener('mouseover', (e) => {
+        const card = e.target.closest('.level-card');
+        if (card && card.dataset.level) kmDrawPreview(preview, card.dataset.level);
+    });
+    // Первый уровень — превью по умолчанию, чтобы блок не был пустым.
+    if (typeof GD_LEVELS !== 'undefined' && GD_LEVELS.length) kmDrawPreview(preview, GD_LEVELS[0].id);
+}
+
+initMenuStage10();
 
 // ---------- Шаг 1. Публичный API для тренера ----------
 // Всё, что нужно боту — читать состояние и уметь делать тап.
