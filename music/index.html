@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Музыка локаций — SKIN RUSH</title>
+<style>
+  :root{--bg:#0d1016;--card:#161b24;--line:#252d3a;--tx:#e8edf5;--dim:#93a0b4;--ac:#5ad0ff;--ac2:#ffb44d}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(120% 80% at 50% -10%,#16202e 0,#0d1016 60%);color:var(--tx);
+       font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:32px 18px 60px}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  p.lead{margin:0 0 26px;color:var(--dim);font-size:14px}
+  .row{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;
+       background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;
+       transition:border-color .2s, transform .2s}
+  .row:hover{border-color:#33415a;transform:translateY(-1px)}
+  .row.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+  .name{font-weight:600;font-size:17px}
+  .meta{color:var(--dim);font-size:13px;margin-top:2px}
+  .bpm{color:var(--ac2);font-variant-numeric:tabular-nums}
+  button{appearance:none;border:0;background:var(--ac);color:#04202c;font-weight:700;font-size:14px;
+         padding:10px 18px;border-radius:10px;cursor:pointer;min-width:96px}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  button:disabled{opacity:.4;cursor:default}
+  .bar{grid-column:1/-1;height:4px;background:#1e2632;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .15s linear}
+  .foot{color:var(--dim);font-size:13px;margin-top:22px}
+  .foot code{background:#1a2029;padding:1px 6px;border-radius:5px;color:#cfe3ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Музыка локаций</h1>
+  <p class="lead">Четыре темы, по одной на локацию. Все — бесшовные петли, длина кратна целому числу тактов 4/4.</p>
+  <div id="list"></div>
+  <p class="foot">MP3 160 кбит/с, 44,1 кГц. Список для кода — <code>tracks.json</code>. Петля сведена кроссфейдом 0,35 с, щелчка на стыке нет.</p>
+</div>
+<audio id="au" preload="none" loop></audio>
+<script>
+const TRACKS = [
+  {n:'ПУСТЫЕЯ / Дюна', f:'pustyea-112.mp3', bpm:112, d:'68,6 с · 32 такта', k:'E minor', c:'#c9a227', src:'Skin Rush, такты 18–49'},
+  {n:'ЛЕС / Мох',       f:'les-104.mp3',    bpm:104, d:'73,9 с · 32 такта', k:'F# minor', c:'#4caf7d', src:'Skin Rush, такты 8–39'},
+  {n:'ЗАВОД / Цех',     f:'military-144.mp3', bpm:144, d:'53,3 с · 32 такта', k:'E minor', c:'#c0523c', src:'Skin Rush + пэд Galaxy + бочка'},
+  {n:'ШКОЛА / Перемена', f:'school-124.mp3', bpm:124, d:'61,9 с · 32 такта', k:'G minor', c:'#4a8fe0', src:'Skin Rush + яркий пэд Galaxy'}
+];
+const au = document.getElementById('au'), list = document.getElementById('list');
+let cur = -1, rows = [];
+TRACKS.forEach((t, i) => {
+  const el = document.createElement('div');
+  el.className = 'row';
+  el.innerHTML = `<div><div class="name">${t.n}</div>
+      <div class="meta">${t.d} · <span class="bpm">${t.bpm} BPM</span> · ${t.k} · ${t.src}</div></div>
+    <button type="button" aria-label="Играть ${t.n}">Слушать</button>
+    <div class="bar"><i></i></div>`;
+  const btn = el.querySelector('button'), bar = el.querySelector('.bar i');
+  btn.onclick = () => toggle(i);
+  list.appendChild(el); rows.push({el, btn, bar});
+});
+function toggle(i){
+  if (cur === i && !au.paused){ au.pause(); rows[i].btn.textContent='Продолжить'; rows[i].el.classList.remove('on'); return; }
+  if (cur !== i){
+    if (cur >= 0){ rows[cur].btn.textContent='Слушать'; rows[cur].el.classList.remove('on'); rows[cur].bar.style.width='0'; }
+    au.src = TRACKS[i].f; cur = i;
+  }
+  au.play().then(()=>{ rows[i].btn.textContent='Пауза'; rows[i].el.classList.add('on'); })
+           .catch(()=>{ rows[i].btn.textContent='Ошибка'; });
+}
+au.addEventListener('timeupdate', () => {
+  if (cur < 0 || !au.duration) return;
+  rows[cur].bar.style.width = (au.currentTime / au.duration * 100).toFixed(1) + '%';
+});
+au.addEventListener('pause', () => { if (cur>=0 && au.currentTime>0) rows[cur].el.classList.remove('on'); });
+</script>
+</body>
+</html>
