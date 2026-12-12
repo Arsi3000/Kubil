@@ -3960,9 +3960,14 @@ function render() {
     ctx.lineWidth = 1;
     // Неоновая сетка: яркие целые биты, тусклые дроби, свечение по биту
     const gridPulse = fx.beatPulse;
-    const gridStrong = accent + Math.round(neonAlpha(gridPulse, 0.22) * 255).toString(16).padStart(2, '0');
-    const gridWeak = accent + Math.round(neonAlpha(gridPulse, 0.07) * 255).toString(16).padStart(2, '0');
-    for (let b = firstBeat; b <= lastBeat; b++) {
+    // При фото-фоне сетка по битам режет фактуру: на снимках она читается
+    // как швы тайла. Оставляем её еле заметной — ритм виден, картинка цела.
+    const gridK = _photoBgOn ? 0.16 : 1;
+    const gridStrong = accent + Math.round(neonAlpha(gridPulse, 0.22 * gridK) * 255).toString(16).padStart(2, '0');
+    const gridWeak = accent + Math.round(neonAlpha(gridPulse, 0.07 * gridK) * 255).toString(16).padStart(2, '0');
+    // При фото-фоне вертикальные линии не рисуем вовсе: на снимке они
+    // читаются как швы и режут фактуру. Ритм остаётся в пульсации и объектах.
+    for (let b = firstBeat; b <= lastBeat && !_photoBgOn; b++) {
         const sx = b * ppb - cameraX;
         const whole = Math.abs(b - Math.round(b)) < 1e-6;
         neonLine(ctx, whole ? gridStrong : gridWeak, gridPulse, whole ? 1.5 : 1);
@@ -5018,7 +5023,20 @@ function _buildPhotoVariant(skyTop, skyBottom, groundColor, accent) {
     const vig = tg.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
     vig.addColorStop(0, '#0000'); vig.addColorStop(1, '#0009');
     tg.fillStyle = vig; tg.fillRect(0, 0, W, H);
-    v = { canvas: tint, key };
+    // Бесшовная плитка: исходная пластина + её зеркальное отражение.
+    // Правый край A совпадает с левым краем отражения, поэтому при укладке
+    // подряд швов не видно. Рисуем плитку ОДНОЙ картинкой и без перекрытий:
+    // раньше 4 тайла с alpha накладывались друг на друга и давали светлые
+    // вертикальные полосы на стыках.
+    const tile = document.createElement('canvas');
+    tile.width = W * 2; tile.height = H;
+    const tg2 = tile.getContext('2d');
+    tg2.drawImage(tint, 0, 0);
+    tg2.save(); tg2.translate(W * 2, 0); tg2.scale(-1, 1);
+    tg2.drawImage(tint, 0, 0);
+    tg2.restore();
+
+    v = { canvas: tint, tile: tile, tileW: W * 2, key };
     if (Object.keys(_PHOTO.cache).length > 8) _PHOTO.cache = Object.create(null);
     _PHOTO.cache[key] = v;
     return v;
@@ -5117,23 +5135,33 @@ function drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, nowMs) {
     if (!variant) return false;
     _photoTick(nowMs, variant.key, variant);
     const par = _PHOTO.parallax;
-    const off = -((cameraX * par) % w);
     const srcW = _PHOTO.w, srcH = _PHOTO.h;
-    // Масштабируем пластину по ширине экрана, сохраняя пропорции и покрывая groundY.
+    // Масштабируем плитку по ширине экрана, сохраняя пропорции и покрывая groundY.
     const scale = Math.max(w / srcW, groundY / srcH);
     const dw = srcW * scale, dh = srcH * scale;
+    const tileW = dw * 2;
+    const off = -(((cameraX * par) % tileW) + tileW) % tileW;
     const dy = (groundY - dh) * 0.35 + camY * par * 0.25;
-    const draw = (c, alpha) => {
+    // Зеркальная укладка: A | отражение(A) | A | ... Стык получается
+    // непрерывным по построению (правый край совпадает с левым краем
+    // отражения), поэтому вертикальных швов при параллаксе не видно.
+    // Раньше два одинаковых тайла подряд давали заметную полосу на стыке.
+    const draw = (v, alpha) => {
+        if (!v) return;
+        const src = v.tile || v.canvas;
+        const sw = v.tileW || src.width;
         ctx.globalAlpha = alpha;
-        // рисуем два тайла для бесшовного параллакса
-        ctx.drawImage(c, off, dy, dw, dh);
-        ctx.drawImage(c, off + dw, dy, dw, dh);
+        // Укладка без перекрытий: тайлы стыкуются точно, полос не возникает.
+        for (let tx = off; tx < w; tx += tileW) {
+            ctx.drawImage(src, tx, dy, tileW, dh);
+        }
+        if (off > 0) ctx.drawImage(src, off - tileW, dy, tileW, dh);
     };
     if (_photoPrev && _photoMix < 1) {
-        draw(_photoPrev.canvas, 0.85 * (1 - _photoMix));
-        draw(_photoCur.canvas, 0.85 * _photoMix);
+        draw(_photoPrev, 0.85 * (1 - _photoMix));
+        draw(_photoCur, 0.85 * _photoMix);
     } else {
-        draw(_photoCur.canvas, 0.85);
+        draw(_photoCur, 1.0);
     }
     ctx.globalAlpha = 1;
     return true;
