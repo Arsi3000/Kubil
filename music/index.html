@@ -9,12 +9,12 @@
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(120% 80% at 50% -10%,#16202e 0,#0d1016 60%);color:var(--tx);
        font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:32px 18px 60px}
-  .wrap{max-width:860px;margin:0 auto}
-  h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  .wrap{max-width:880px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px}
   p.lead{margin:0 0 26px;color:var(--dim);font-size:14px}
   .row{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;
        background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;
-       transition:border-color .2s, transform .2s}
+       transition:border-color .2s,transform .2s}
   .row:hover{border-color:#33415a;transform:translateY(-1px)}
   .row.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
   .name{font-weight:600;font-size:17px}
@@ -23,9 +23,8 @@
   button{appearance:none;border:0;background:var(--ac);color:#04202c;font-weight:700;font-size:14px;
          padding:10px 18px;border-radius:10px;cursor:pointer;min-width:96px}
   button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-  button:disabled{opacity:.4;cursor:default}
   .bar{grid-column:1/-1;height:4px;background:#1e2632;border-radius:3px;overflow:hidden}
-  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .15s linear}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2))}
   .foot{color:var(--dim);font-size:13px;margin-top:22px}
   .foot code{background:#1a2029;padding:1px 6px;border-radius:5px;color:#cfe3ff}
 </style>
@@ -33,17 +32,17 @@
 <body>
 <div class="wrap">
   <h1>Музыка локаций</h1>
-  <p class="lead">Четыре темы, по одной на локацию. Все — бесшовные петли, длина кратна целому числу тактов 4/4.</p>
+  <p class="lead">Четыре темы, по одной на локацию. Бесшовные петли, длина кратна 32 тактам 4/4.</p>
   <div id="list"></div>
-  <p class="foot">MP3 160 кбит/с, 44,1 кГц. Список для кода — <code>tracks.json</code>. Петля сведена кроссфейдом 0,35 с, щелчка на стыке нет.</p>
+  <p class="foot">MP3 160 кбит/с, 44,1 кГц. Для кода — <code>tracks.json</code>. Удар первой доли в сэмпле 0, офсета нет.</p>
 </div>
 <audio id="au" preload="none" loop></audio>
 <script>
 const TRACKS = [
-  {n:'ПУСТЫЕЯ / Дюна', f:'pustyea-112.mp3', bpm:112, d:'68,6 с · 32 такта', k:'E minor', c:'#c9a227', src:'Skin Rush, такты 18–49'},
-  {n:'ЛЕС / Мох',       f:'les-104.mp3',    bpm:104, d:'73,9 с · 32 такта', k:'F# minor', c:'#4caf7d', src:'Skin Rush, такты 8–39'},
-  {n:'ЗАВОД / Цех',     f:'military-144.mp3', bpm:144, d:'53,3 с · 32 такта', k:'E minor', c:'#c0523c', src:'Skin Rush + пэд Galaxy + бочка'},
-  {n:'ШКОЛА / Перемена', f:'school-124.mp3', bpm:124, d:'61,9 с · 32 такта', k:'G minor', c:'#4a8fe0', src:'Skin Rush + яркий пэд Galaxy'}
+  {n:'ПУСТЫЕЯ / Дюна', f:'pustyea-112.mp3', bpm:112, d:'68,6 с · 32 такта', k:'D minor', src:'TRAVMA — «Закричу на весь мир»'},
+  {n:'ЛЕС / Мох',       f:'les-104.mp3',    bpm:104, d:'73,9 с · 32 такта', k:'E major', src:'Diamond Eyes mashup'},
+  {n:'ЗАВОД / Цех',     f:'military-144.mp3', bpm:144, d:'53,3 с · 32 такта', k:'D minor', src:'O Fortuna'},
+  {n:'ШКОЛА / Перемена', f:'school-124.mp3', bpm:124, d:'61,9 с · 32 такта', k:'C# major', src:'Mesmerizing Galaxy Loop'}
 ];
 const au = document.getElementById('au'), list = document.getElementById('list');
 let cur = -1, rows = [];
