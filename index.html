@@ -4988,7 +4988,7 @@ function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
     const W = _PHOTO.w, H = _PHOTO.h;
     // 1) box-blur 1/4
     const small = document.createElement('canvas');
-    small.width = Math.max(1, Math.round(W / 3)); small.height = Math.max(1, Math.round(H / 3));
+    small.width = Math.max(1, Math.round(W / 2)); small.height = Math.max(1, Math.round(H / 2));
     const sg = small.getContext('2d');
     sg.drawImage(src, 0, 0, small.width, small.height);
     const blur = document.createElement('canvas');
@@ -5002,11 +5002,28 @@ function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
     // сначала обесцвечиваем и поднимаем контраст, потом красим в режиме
     // 'color' — он меняет тон и насыщенность, но ОСТАВЛЯЕТ яркость. Боке и
     // тёмный верх картинки остаются на месте.
+    // Авто-экспозиция: разные фотографии приходят с разной яркостью (ночной лес
+    // и светлый коридор — не сравнить). Меряем среднюю яркость уменьшенной
+    // копии и подтягиваем её к целевой. Иначе тёмный кадр после тонирования
+    // превращается в чёрный прямоугольник, а светлый — в белую засветку.
+    let gain = 1;
+    try {
+        const sd = sg.getImageData(0, 0, small.width, small.height).data;
+        let sum = 0, cnt = 0;
+        for (let i = 0; i < sd.length; i += 4) {
+            sum += 0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2];
+            cnt++;
+        }
+        const avg = cnt ? sum / cnt : 0;
+        if (avg > 2 && avg < 112) gain = Math.min(2.6, 112 / avg);
+        else if (avg > 175) gain = Math.max(0.75, 175 / avg);
+    } catch (e) { /* getImageData недоступен — оставляем как есть */ }
+
     const tint = document.createElement('canvas');
     tint.width = W; tint.height = H;
     const tg = tint.getContext('2d');
     tg.imageSmoothingEnabled = true;
-    try { tg.filter = 'contrast(1.12) saturate(0.85)'; } catch (e) {}
+    try { tg.filter = 'brightness(' + gain.toFixed(2) + ') contrast(1.08) saturate(0.9)'; } catch (e) {}
     tg.drawImage(blur, 0, 0);
     try { tg.filter = 'none'; } catch (e) {}
 
@@ -5019,7 +5036,7 @@ function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
         grad.addColorStop(0.5, skyBottom);
         grad.addColorStop(1, accent);
         tg.globalCompositeOperation = 'color';
-        tg.globalAlpha = 0.35;
+        tg.globalAlpha = 0.26;
         tg.fillStyle = grad;
         tg.fillRect(0, 0, W, H);
         toned = true;
@@ -5037,8 +5054,8 @@ function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
     // 3) Глубина: верх темнее (там HUD и «небо»), низ чуть светлее.
     //    Умножение сохраняет фактуру, но даёт объём.
     const shade = tg.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, '#4a4a4a');
-    shade.addColorStop(0.55, '#c8c8c8');
+    shade.addColorStop(0, '#8c8c8c');
+    shade.addColorStop(0.55, '#e2e2e2');
     shade.addColorStop(1, '#ffffff');
     tg.globalCompositeOperation = 'multiply';
     tg.fillStyle = shade;
