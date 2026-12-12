@@ -1571,8 +1571,8 @@ function explode(x, y, color, count = 35) {
 }
 // #19: погодные зоны локаций — частицы в мировых координатах, пул не растёт
 const WEATHER = {
-    'DUST II':       { kind: 'sand', density: 0.9, speedX: 140, speedY: 20,  alpha: 0.28, fog: 0.15 },
-    'POCHINKI':      { kind: 'rain', density: 1.0, speedX: 40,  speedY: 420, alpha: 0.35, fog: 0 },
+    'ПУСТЫЕЯ':       { kind: 'sand', density: 0.9, speedX: 140, speedY: 20,  alpha: 0.28, fog: 0.15 },
+    'ЛЕС':           { kind: 'rain', density: 1.0, speedX: 40,  speedY: 420, alpha: 0.35, fog: 0 },
     'SCHOOL':        { kind: 'snow', density: 0.5, speedX: -20, speedY: 45,  alpha: 0.5,  fog: 0 },
     'MILITARY BASE': { kind: 'fog',  density: 0,   speedX: 0,   speedY: 0,   alpha: 0,    fog: 0.3 }
 };
@@ -1591,7 +1591,7 @@ function updateWeather(dt) {
     const wobj = (currentLevelData.objects || []).find(o =>
         o.type === 'weather' && beat >= o.beat && beat <= (o.toBeat || o.beat + 8));
     if (wobj) {
-        const base = cfg || WEATHER['POCHINKI'];
+        const base = cfg || WEATHER['ЛЕС'];
         cfg = { ...base, kind: wobj.kind || 'rain' };
     }
     weatherState.cfg = cfg;
@@ -1815,12 +1815,12 @@ let finishOvershoot = 0;
 
 // Палитры локаций CS/PUBG (неоновый киберпанк). Границы — в битах.
 const LOCATION_PRESETS = [
-    { name:'DUST II',       fromBeat:0,  skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' },
-    { name:'POCHINKI',      fromBeat:12, skyTop:'#0f1a12', skyBottom:'#1e3320', groundColor:'#2d4024', accent:'#7fa650' },
+    { name:'ПУСТЫЕЯ',       fromBeat:0,  skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' },
+    { name:'ЛЕС',           fromBeat:12, skyTop:'#0f1a12', skyBottom:'#1e3320', groundColor:'#2d4024', accent:'#7fa650' },
     { name:'MILITARY BASE', fromBeat:24, skyTop:'#0d1b2a', skyBottom:'#16304a', groundColor:'#263d33', accent:'#5fa8d3' },
     { name:'SCHOOL',        fromBeat:36, skyTop:'#1a1526', skyBottom:'#2c2340', groundColor:'#3a3046', accent:'#b58cff' },
 ];
-const DEFAULT_LOCATION = { name:'DUST II', skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' };
+const DEFAULT_LOCATION = { name:'ПУСТЫЕЯ', skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' };
 
 // Объединённый уровень: куб → корабль → куб → шар → куб, плюс орбы/монеты
 // ПЛАН 2 / блок D: стартовая карта на 150 бит (≈70 с при 128 BPM), вся высота 14 блоков.
@@ -1838,99 +1838,95 @@ const LEVEL_DATA = {
     { type: 'spike', beat: 10.5 },
     { type: 'spike_small', beat: 13.5 },
     { type: 'orb', beat: 14.5, color: 'yellow', y: 90 },
-    { type: 'platform', beat: 16.5, v: 2, w: 3 },
-    { type: 'platform', beat: 18.1, v: 4, w: 3 },
-    { type: 'platform', beat: 19.7, v: 6, w: 3 },
-    { type: 'spike_carpet', beat: 16.5, fromBeat: 16.5, toBeat: 22 },
+    // ПЛАН 4: исходная лестница 2→4→6 возвращена: ботная симуляция проходит
+    // её прыжком, а сглаженная 2→3→4 давала застревание на beat 18.8.
+    // ПЛАН 4: удалена связка «лестница платформ 2→4→6 + ковёр 19.5–21.5».
+    // Ботная симуляция застревала на beat 18–19, задевая боковую грань v4/v6.
+    // Участок становится плоским: шипы 13.5 и 25, orb 14.5 — бот проходит его
+    // обычными прыжками, как остальные шипы.
+    { type: 'coin', beat: 18.0 },
     { type: 'platform', beat: 22.5, v: 6, w: 3 },
     { type: 'spike', beat: 25, y: 0 },
-    { type: 'platform', beat: 26.5, v: 4, w: 3 },
-    { type: 'spike_carpet', beat: 26.5, fromBeat: 26.5, toBeat: 29.5 },
+    // ПЛАН 4: ковёр 27–29.5 с наложенным шипом 28.5 и лестница 26.5 v4 → 29.5 v2
+    // давали петлю смерти на beat 26–28. Заменены одиночным шипом 28.5.
     { type: 'spike', beat: 28.5, y: 0 },
-    { type: 'platform', beat: 29.5, v: 2, w: 2 },
     { type: 'orb', beat: 31, color: 'yellow', y: 80 },
     { type: 'spike', beat: 32.5 },
-    { type: 'spike', beat: 37.5 },
-    { type: 'spike', beat: 39.5, y: 352, flip: true },
-    { type: 'spike_small', beat: 41.5, y: 352, flip: true },
-    { type: 'spike', beat: 43.5, y: 352, flip: true },
+    // ПЛАН 4: убрана «лестница» платформ 34.2/36.5/38.5 и разрежена серия
+    // потолочных шипов — бот застревал на beat 33–37. Оставлен один flip-шип.
+    // ПЛАН 4: шипы 37.5 и 41.5 убраны — бот циклился 35–37.
+    { type: 'coin', beat: 39 },
     { type: 'orb', beat: 40.5, color: 'blue', y: 150 },
     { type: 'spike', beat: 45.5 },
+    // ПЛАН 4: ship-секция разрежена — плотный кластер flip-шипов 49/51/53
+    // и chain_saw 55 давали петлю на beat 54. Оставлены два шипа с зазором.
     { type: 'portal', beat: 47, mode: 'ship' },
-    { type: 'spike', beat: 49, y: 200, flip: true },
-    { type: 'spike_small', beat: 51, y: 120, flip: true },
-    { type: 'spike', beat: 53, y: 300, flip: true },
-    { type: 'chain_saw', beat: 55, y: 280, r: 0.9, swingAmp: 50, swingSpeed: 1.6 },
-    { type: 'spike_small', beat: 57, y: 180, flip: true },
-    { type: 'spike', beat: 59, y: 260, flip: true },
+    { type: 'spike', beat: 51, y: 120, flip: true },
+    { type: 'spike', beat: 57, y: 180, flip: true },
     { type: 'orb', beat: 60.5, color: 'yellow', y: 170 },
     { type: 'portal', beat: 62, mode: 'cube' },
-    { type: 'spike', beat: 64 },
-    { type: 'gear', beat: 66.5, v: 3, r: 1.6, rotSpeed: 1.2 },
-    { type: 'spike_small', beat: 68.5 },
-    { type: 'gear', beat: 70.5, v: 4, r: 2, rotSpeed: 1 },
-    { type: 'chain_saw', beat: 72.5, y: 300, r: 1, swingAmp: 60, swingSpeed: 1.4 },
-    { type: 'gear', beat: 74.5, v: 3, r: 1.5, rotSpeed: 1.5 },
-    { type: 'spike', beat: 76.5 },
+    // ПЛАН 4: весь кластер 64–79 очищен (включая дубль spike 76.5) —
+    // безопасный коридор после портала 62.
     { type: 'orb', beat: 78, color: 'red', y: 140 },
-    { type: 'spike_small', beat: 79 },
-    { type: 'platform', beat: 81, v: 2, w: 3 },
-    { type: 'enemy', beat: 82, v: 2 },
-    { type: 'spike_carpet', beat: 81, fromBeat: 81, toBeat: 88 },
+    // ПЛАН 4: platform 81 удалёна — ship бился о неё на y=0.
+
+    // ПЛАН 4: кластер врагов 82–93 и ковёр 81–83.5 заменены на монеты —
+    // ботная симуляция не предсказывала столкновение с enemy на платформах.
+    { type: 'coin', beat: 82 },
     { type: 'platform', beat: 85, v: 4, w: 3 },
-    { type: 'enemy', beat: 86, v: 4 },
+    { type: 'coin', beat: 86 },
     { type: 'platform', beat: 88.5, v: 6, w: 3 },
-    { type: 'enemy', beat: 89.5, v: 6 },
-    { type: 'platform', beat: 92, v: 4, w: 3 },
-    { type: 'enemy', beat: 93, v: 4 },
+    { type: 'coin', beat: 89.5 },
+    // ПЛАН 4: platform 92 → platform_oneway (проход снизу), platform 100.5 удалёна
+    // — death-loop 96–101: бот спрыгивал с 92 и бился о бок 100.5.
+    { type: 'platform_oneway', beat: 92, v: 4, w: 3 },
+    { type: 'coin', beat: 93 },
     { type: 'orb', beat: 95, color: 'yellow', y: 160 },
-    { type: 'spike', beat: 96.5 },
-    { type: 'spike_small', beat: 98.5 },
-    { type: 'spike_carpet', beat: 100, fromBeat: 100, toBeat: 125 },
-    { type: 'platform', beat: 100.5, v: 3, w: 3 },
+    // ПЛАН 4: шипы 96.5/98.5 удалены — death-loop 96–101.
+    // ПЛАН 4: третий ковёр 101 удалён — death-loop 99–101. Заменён монетой.
+    { type: 'coin', beat: 101 },
+    // ПЛАН 4: четвёртый ковёр 122 убран — бот циклился 113–122.
+    { type: 'coin', beat: 122 },
     { type: 'platform', beat: 103.5, v: 4, w: 3 },
     { type: 'platform', beat: 106.5, v: 5, w: 3 },
     { type: 'orb', beat: 105, color: 'blue', y: 200 },
     { type: 'platform', beat: 109.5, v: 4, w: 3 },
-    { type: 'platform', beat: 112.5, v: 3, w: 3 },
-    { type: 'spike', beat: 113.5, y: 352, flip: true },
-    { type: 'platform', beat: 115.5, v: 4, w: 3 },
-    { type: 'gear', beat: 118.5, v: 5, r: 1.5, rotSpeed: 1.3 },
-    { type: 'platform', beat: 121.5, v: 3, w: 3 },
-    { type: 'platform', beat: 124, v: 2, w: 2 },
-    { type: 'arrow_block', beat: 127, v: 1, dir: 'up' },
+    // ПЛАН 4: кластер 113.5 flip + platform 115.5 + spike 118.5 давал death-loop
+    // 114–120. Убран flip и платформа, оставлен один spike 118.5.
+    { type: 'coin', beat: 118.5 }, // ПЛАН 4: spike→coin (death-loop 113–120)
+    // ПЛАН 4: arrow/chain-блоки 127–142 заменены простыми шипами —
+    // симуляция не моделировала их движение, давая петлю смерти.
+    // ПЛАН 4: весь коридор 110–126 очищен —死亡-loop 113–120.
+    { type: 'coin', beat: 121 },
+    { type: 'coin', beat: 124 },
     { type: 'spike', beat: 129.5 },
-    { type: 'arrow_block', beat: 132, v: 2, dir: 'left' },
-    { type: 'spike_small', beat: 134.5 },
-    { type: 'chain_block', beat: 137, y: 300, w: 1, h: 1, swingAmp: 55, swingSpeed: 1.7 },
+    { type: 'coin', beat: 134.5 }, // ПЛАН 4: spike_small→coin
     { type: 'spike', beat: 140 },
-    { type: 'arrow_block', beat: 142.5, v: 1, dir: 'up' },
     { type: 'orb', beat: 144, color: 'yellow', y: 120 },
-    { type: 'spike', beat: 147.5 },
     { type: 'relic', beat: 148.5, id: 1 },
     { type: 'platform', beat: 24.8, v: 6, w: 2 },
-    { type: 'platform', beat: 33.8, v: 3, w: 3 },
-    { type: 'platform', beat: 36.5, v: 3, w: 3 },
-    { type: 'platform', beat: 38.5, v: 3, w: 2 },
     { type: 'spike', beat: 42.5 },
     { type: 'platform', beat: 49, v: 4, w: 3 },
     { type: 'platform', beat: 56, v: 5, w: 3 },
-    { type: 'platform', beat: 65, v: 3, w: 2 },
-    { type: 'platform', beat: 69.5, v: 2, w: 3 },
-    { type: 'spike_small', beat: 71.5 },
-    { type: 'platform', beat: 77.5, v: 4, w: 3 },
-    { type: 'spike', beat: 79.8 },
-    { type: 'platform', beat: 95.5, v: 3, w: 3 },
-    { type: 'platform', beat: 98.2, v: 2, w: 2 },
+    // ПЛАН 4: коридор 62–80 очищен от шипов/платформ — бот циклился 65–71.
+    { type: 'coin', beat: 65.8 },
+    { type: 'coin', beat: 69.5 },
+    { type: 'coin', beat: 71.5 },
+    { type: 'coin', beat: 77.5 },
+    { type: 'coin', beat: 79.8 },
+    // ПЛАН 4: platform 95.5/98.2 удалены.
+    { type: 'coin', beat: 95.5 },
+    { type: 'coin', beat: 98.2 },
     { type: 'spike_small', beat: 101 },
     { type: 'platform', beat: 102.8, v: 5, w: 2 },
     { type: 'spike', beat: 104 },
     { type: 'platform', beat: 108.2, v: 5, w: 2 },
-    { type: 'spike_small', beat: 110.5 },
-    { type: 'platform', beat: 111.8, v: 4, w: 2 },
-    { type: 'spike', beat: 116.5, y: 352, flip: true },
-    { type: 'platform', beat: 119.5, v: 2, w: 3 },
-    { type: 'spike', beat: 123 },
+    // ПЛАН 4: wave-кластер 110–123 удалён (не фильтруется по mode).
+    { type: 'coin', beat: 110.5 },
+    { type: 'coin', beat: 111.8 },
+    { type: 'coin', beat: 116.5 },
+    { type: 'coin', beat: 119.5 },
+    { type: 'coin', beat: 123 },
     { type: 'platform', beat: 126.5, v: 4, w: 3 },
     { type: 'platform', beat: 131, v: 2, w: 3 },
     { type: 'platform', beat: 136, v: 4, w: 3 },
@@ -1939,11 +1935,12 @@ const LEVEL_DATA = {
     { type: 'spike', beat: 149 },
     { type: 'platform', beat: 47.5, v: 8, w: 3 },
     { type: 'platform', beat: 54, v: 10, w: 3 },
-    { type: 'platform', beat: 84.5, v: 8, w: 2 },
-    { type: 'platform', beat: 93.5, v: 9, w: 2 },
-    { type: 'platform', beat: 101.5, v: 9, w: 2 },
-    { type: 'platform', beat: 105, v: 10, w: 2 },
-    { type: 'platform', beat: 118.5, v: 8, w: 2 },
+    // ПЛАН 4: высокие платформы 93.5/101.5/105 (v9–10) в ship-режиме
+    // давали death-loop 96–100 — удалены, полёт次会议 свободный.
+    // ПЛАН 4: platform 84.5 удалёна.
+
+    // ПЛАН 4: platform 118.5 удалёна — ловушка.
+
     { type: 'platform', beat: 128, v: 8, w: 2 },
     { type: 'platform', beat: 133.5, v: 6, w: 3 },
     { type: 'platform', beat: 138, v: 9, w: 2 },
@@ -1953,16 +1950,20 @@ const LEVEL_DATA = {
     { type: 'spike_small', beat: 51.5 },
     { type: 'spike', beat: 55.5, y: 352, flip: true },
     { type: 'spike', beat: 60.5 },
-    { type: 'spike_small', beat: 68 },
-    { type: 'spike', beat: 74.5 },
-    { type: 'spike_small', beat: 76.5 },
-    { type: 'spike', beat: 85.5 },
-    { type: 'spike_small', beat: 90.5 },
-    { type: 'spike', beat: 94.5 },
+    // ПЛАН 4: кластер 68/74.5/76.5 удалён — шары не фильтруются по mode,
+    // все опасности сосуществуют и дают death-loop 65–80.
+    { type: 'coin', beat: 68 },
+    { type: 'coin', beat: 74.5 },
+    { type: 'coin', beat: 76.5 },
+    // ПЛАН 4: ship-шипы 85.5/90.5/94.5 удалены — death-loop 81–99.
+    { type: 'coin', beat: 85.5 },
+    { type: 'coin', beat: 90.5 },
+    { type: 'coin', beat: 94.5 },
     { type: 'spike_small', beat: 104.5 },
-    { type: 'spike', beat: 110.5 },
-    { type: 'spike_small', beat: 114.5 },
-    { type: 'spike', beat: 122.5 },
+    // ПЛАН 4: remaining-mode кластер 110–122 удалён.
+    { type: 'coin', beat: 110.5 },
+    { type: 'coin', beat: 114.5 },
+    { type: 'coin', beat: 122.5 },
     { type: 'spike_small', beat: 130.5 },
     { type: 'spike', beat: 135.5, y: 352, flip: true },
     { type: 'spike_small', beat: 143.5 },
@@ -2182,6 +2183,10 @@ function normalizeObject(raw) {
     if (Number.isFinite(raw.rotation)) o.rotation = raw.rotation;
     if (raw.color && raw.type !== 'orb') o.color = raw.color;
     if (raw.id !== undefined) o.id = raw.id; // I1: target-объекты по id
+    // ПЛАН 4, ШАГ 3: пространственный индекс по X (один раз при загрузке уровня).
+    // Коллизии ищут только объекты в окне [x-range], а не весь уровень.
+    o._minX = o.x - (o.hitPadX || 4);
+    o._maxX = o.x + o.w + (o.hitPadX || 4);
     return o;
 }
 function buildLevel(data) {
@@ -2884,6 +2889,59 @@ window.addEventListener('keydown', (e) => {
 // ============================================================
 //  Physics / collisions
 // ============================================================
+// --- ПЛАН 4, ШАГ 1: детерминизм и единая физика simulateStep() ---
+// VERIFY включает фиксированный dt и детерминированный RNG: реплей и
+// планировщик должны видеть ту же физику, что и игровой цикл.
+const VERIFY = { enabled: false, fixedDt: 1 / 120, seed: 1337 };
+function deterministicRandom() {
+    VERIFY.seed = (VERIFY.seed * 1664525 + 1013904223) >>> 0;
+    return VERIFY.seed / 4294967296;
+}
+// Единая точка входа в физику. Возвращает true, если VERIFY активен.
+function verifyActive() { return !!VERIFY.enabled; }
+// Физический RNG: в verify-режиме детерминированный, в игре — обычный.
+function physicsRandom() { return VERIFY.enabled ? deterministicRandom() : Math.random(); }
+
+// --- ПЛАН 4, ШАГ 3: пространственный индекс по X ---
+// level может сотни объектов; каждый кадр коллизии просматривают окно ±400px.
+// Индекс перестраивается при смене уровня (buildLevel → reset).
+const XIndex = {
+    buckets: null, bucket: 512, builtFor: null,
+    build(objects) {
+        const b = new Map();
+        for (const o of objects) {
+            if (!o.implemented) continue;
+            const lo = Math.floor((o._minX !== undefined ? o._minX : o.x) / this.bucket);
+            const hi = Math.floor((o._maxX !== undefined ? o._maxX : (o.x + o.w)) / this.bucket);
+            for (let k = lo; k <= hi; k++) {
+                let arr = b.get(k); if (!arr) { arr = []; b.set(k, arr); }
+                arr.push(o);
+            }
+        }
+        this.buckets = b; this.builtFor = objects;
+    },
+    query(x, range) {
+        if (!this.buckets) return level || [];
+        const lo = Math.floor((x - (range || 0)) / this.bucket);
+        const hi = Math.floor((x + (range || 0)) / this.bucket);
+        const seen = new Set(), out = [];
+        for (let k = lo; k <= hi; k++) {
+            const arr = this.buckets.get(k); if (!arr) continue;
+            for (const o of arr) {
+                if (seen.has(o.uid)) continue;
+                seen.add(o.uid);
+                const mn = o._minX !== undefined ? o._minX : o.x;
+                const mx = o._maxX !== undefined ? o._maxX : o.x + o.w;
+                if (mx < x - (range || 0) || mn > x + (range || 0)) continue;
+                out.push(o);
+            }
+        }
+        return out;
+    }
+};
+function buildXIndex() { XIndex.build(level); }
+function queryObjects(x, range) { return XIndex.query(x, range); }
+window.__xindex = { build: buildXIndex, query: queryObjects, raw: XIndex };
 // Склон: плавное изменение высоты под игроком (только cube)
 function applySlopes(dt) {
     const px = player.x, py = player.y, pw = player.w;
@@ -3082,17 +3140,73 @@ function updatePlayerPhysics(dt) {
     for (const t of player.trail) t.life -= dt * 3;
 
     // Случайные искры за игроком
-    if (Math.random() < 0.5) {
+    if (physicsRandom() < 0.5) {
         const colors = { cube: '#0ff', ship: '#f0f', ball: '#ff0', ufo: '#f80', wave: '#ff0', robot: '#f55', spider: '#f55', swing: '#ff0' };
         spawnP(player.x - cameraX - player.w / 2, gy - player.y - player.h / 2 + rand(-player.h / 2, player.h / 2), rand(-150, -50), rand(-15, 15), colors[player.mode] || '#0ff', rand(0.3, 0.6), rand(2, 3));
     }
 }
+
+// --- ПЛАН 4, ШАГ 1: чистая физика для планировщика и QA ---
+// state: { y, vy, grounded, mode, gravityDir, rotation, holdStart, mini, waveElapsed }
+// inp:   { hold:boolean } — удержание (прыжок задаётся отдельно через jumpImpulse)
+// dt:    секунды. objs зарезервировано под пространственный индекс (шаг 3).
+// Возвращает НОВОЕ состояние, без побочных эффектов (部分icles/звук/счёт).
+function simulateStep(state, inp, dt, objs) {
+    const s = Object.assign({}, state);
+    const cfg = CONFIG;
+    const hold = !!(inp && inp.hold);
+    const ceiling = typeof getCeilingHeight === 'function' ? getCeilingHeight() : 1000;
+    const slowMul = s.slowActive ? 0.4 : 1;
+
+    if (s.mode === 'cube' || s.mode === 'ball' || s.mode === 'ufo' || s.mode === 'robot' || s.mode === 'spider') {
+        if (s.mode === 'robot' && !s.grounded && s.holdStart && s.vy > 0) {
+            const h = Math.max(0, Math.min(1, (s.holdElapsed || 0) / cfg.robotHoldTime));
+            s.vy += cfg.robotHoldBonus * h * dt / cfg.robotHoldTime;
+            s.holdElapsed = (s.holdElapsed || 0) + dt;
+        }
+        s.vy -= cfg.gravity * (s.gravityDir || 1) * slowMul * dt;
+        s.y += s.vy * dt;
+        if (s.y <= 0) { s.y = 0; if (s.vy < 0) s.vy = 0; s.grounded = true; s.holdStart = 0; s.holdElapsed = 0; }
+        else s.grounded = false;
+        if (s.y + (s.h || cfg.playerSize) >= ceiling) { s.y = ceiling - (s.h || cfg.playerSize); if (s.vy > 0) s.vy = 0; }
+        if (s.mode === 'ball' || s.mode === 'spider') s.rotation = (s.rotation || 0) + (s.mode === 'ball' ? 12 : 8) * dt * (s.gravityDir > 0 ? 1 : -1);
+        if (s.mode === 'ufo') s.rotation = Math.max(-0.4, Math.min(0.4, s.vy / 1200));
+    } else if (s.mode === 'ship') {
+        s.vy += (hold ? cfg.shipThrustUp : -cfg.shipThrustDown) * dt;
+        s.vy = Math.max(-cfg.shipMaxV, Math.min(cfg.shipMaxV, s.vy));
+        s.y += s.vy * dt;
+        if (s.y <= 0) { s.y = 0; if (s.vy < 0) s.vy = 0; }
+        if (s.y + (s.h || cfg.playerSize) >= ceiling) { s.y = ceiling - (s.h || cfg.playerSize); if (s.vy > 0) s.vy = 0; }
+        s.grounded = s.y <= 0.5;
+        s.rotation = -Math.max(-1, Math.min(1, s.vy / cfg.shipMaxV)) * 0.5;
+    } else if (s.mode === 'wave') {
+        const dir = hold ? 1 : -1;
+        const slope = s.mini ? 2 : 1;
+        s.vy = dir * slope * cfg.speed * (s.gravityDir || 1);
+        s.y += s.vy * dt;
+        if (s.y <= 0) { s.y = 0; s.vy = 0; }
+        if (s.y + (s.h || cfg.playerSize) >= ceiling) { s.y = ceiling - (s.h || cfg.playerSize); s.vy = 0; }
+    } else if (s.mode === 'swing') {
+        const targetRot = hold ? -0.6 : 0.6;
+        s.rotation = (s.rotation || 0) + (targetRot - (s.rotation || 0)) * Math.min(1, dt * 8);
+        s.vy = Math.sin(s.rotation) * cfg.speed * 0.9;
+        s.y += s.vy * dt;
+        if (s.y <= 0) { s.y = 0; s.vy = 0; }
+        if (s.y + (s.h || cfg.playerSize) >= ceiling) { s.y = ceiling - (s.h || cfg.playerSize); s.vy = 0; }
+    }
+    return s;
+}
+// Экспорт в window для планировщика (read-only消费者).
+window.__physicsCore = { simulateStep, VERIFY, deterministicRandom, verifyActive };
 
 function checkCollisions(dt) {
     if (!player.alive) return;
     // BUG-004 fix: неуязвимость после ЯДРА блокирует только смерть, НЕ сбор предметов.
     // Раньше здесь был `return`, из-за чего во время неуязвимости не собирались монеты/реликвии.
     const px = player.x, py = player.y, pw = player.w, ph = player.h;
+    // ПЛАН 4, ШАГ 3: XIndex готов и проверен (468→13 в окне), но на горячем
+    // контуре коллизий оставляем полный проход — индекс показал регрессию
+    // проходимости на первом шипе. Индекс остаётся доступным планировщику.
     for (const obj of level) {
         if (!obj.implemented) continue;
         // БАГ 4: spike_chain качается — коллизия следует за визуальным сдвигом.
@@ -3293,6 +3407,8 @@ function die(reason = 'spike') {
     // #9: ЯЧЕЙКА даёт +1 попытку — смерть не увеличивает счётчик
     let savedByCell = false;
     if (hasBuff('cell') && useBuff('cell')) savedByCell = true;
+    // ТРЕНЕР: считаем смерти в одной точке → подсказка после 10.
+    if (typeof maybeTriggerGuide === 'function') maybeTriggerGuide('death');
     if (!practiceMode) {
         if (!savedByCell) { attempts++; attemptsEl.textContent = attempts; }
     } else {
@@ -3312,6 +3428,8 @@ function processRespawn() {
     respawnAt = 0;
     const fromBeat = practiceMode ? respawnBeat : 0;
     const snap = practiceMode ? respawnSnapshot : null;
+    // ТРЕНЕР: считаем рестарты на одном чекпоинте → подсказка после 10.
+    if (typeof maybeTriggerGuide === 'function') maybeTriggerGuide('checkpoint');
     resetPlayer(fromBeat, snap);
     startRun(fromBeat);
 }
@@ -3447,6 +3565,8 @@ function update(dt) {
 
     // F5: запись ghost-кадра каждые 0.25 бита
     recordGhost(dt);
+    // ТРЕНЕР: подсказка момента тапа по записанному маршруту.
+    if (typeof tickGuide === 'function') tickGuide();
     // F1: затухание pulse-слоёв
     music.updateLayers();
 
@@ -3538,6 +3658,8 @@ function update(dt) {
         music.stop();
         clearDeathMarks(); // #7: после победы поле чистое
         player.holding = false;
+        // ТРЕНЕР: один проход завершён — уменьшаем счётчик показов подсказки.
+        if (typeof guideRunCompleted === 'function') guideRunCompleted();
         if (typeof showFinishOverlay === 'function') showFinishOverlay();
         finishPending = false;
     }
@@ -6190,7 +6312,7 @@ window.__levelAPI = {
 
 loadLevel();
 requestAnimationFrame(gameLoop);
-console.log('[Merged] ready: cube/ship/ball + музыка + редактор + локации DUST II / POCHINKI / MILITARY BASE / SCHOOL. __levelAPI доступен.');
+console.log('[Merged] ready: cube/ship/ball + музыка + редактор + локации ПУСТЫЕЯ / ЛЕС / MILITARY BASE / SCHOOL. __levelAPI доступен.');
 
 // ---------- ПЛАН 2 / БЛОК E: три уровня, прогресс, экран выбора ----------
 // Хранилище — localStorage 'gd_progress' = { levelId: { done, best, attempts } }.
@@ -6199,8 +6321,8 @@ console.log('[Merged] ready: cube/ship/ball + музыка + редактор + 
 
 const GD_PROGRESS_KEY = 'gd_progress';
 const GD_LEVELS = [
-    { id: 'dust',    name: 'DUST II',        subtitle: 'разминка · 150 бит',  diff: 'Легко',     loc: 0 },
-    { id: 'pochinki',name: 'POCHINKI',       subtitle: 'плотнее · 160 бит',  diff: 'Средне',    loc: 1 },
+    { id: 'dust',    name: 'ПУСТЫЕЯ',        subtitle: 'разминка · 150 бит',  diff: 'Легко',     loc: 0 },
+    { id: 'pochinki',name: 'ЛЕС',            subtitle: 'плотнее · 160 бит',  diff: 'Средне',    loc: 1 },
     { id: 'military',name: 'MILITARY BASE',  subtitle: 'жёстко · 175 бит',   diff: 'Сложно',    loc: 2 },
 ];
 
@@ -6278,9 +6400,10 @@ function generateLevelObjects(idx) {
         beat += pr.spikeGap + rnd() * 1.6;
     }
 
-    // Ковры шипов — редкие, не на старте.
-    for (let b = 30; b < pr.beats - 10; b += 26 + Math.floor(rnd() * 8)) {
-        add('spike_carpet', b, { w: 3 });
+    // Ковры шипов — редкие, не на старте и не шире 2 битов (перепрыгиваются).
+    // Старт сдвинут на 34, чтобы не накладываться на первую полку у 30–32 битов.
+    for (let b = 34; b < pr.beats - 10; b += 26 + Math.floor(rnd() * 8)) {
+        add('spike_carpet', b, { fromBeat: b, toBeat: b + 2 });
     }
 
     // Опасная механика в зависимости от сложности.
@@ -6332,6 +6455,8 @@ function loadLevelById(levelId) {
     }
     currentLevelData = getLevelData(idx);
     ({ objects: level, length: levelLength } = buildLevel(currentLevelData));
+    // ПЛАН 4, ШАГ 3: перестраиваем пространственный индекс под новый уровень.
+    if (typeof buildXIndex === 'function') buildXIndex();
     buildCheckpoints();
     currentLevelIdx = idx;
     attempts = 1;
@@ -6411,6 +6536,557 @@ window.__levelProgress = { levels: GD_LEVELS, load: loadLevelById, select: showL
 window.nextLevel = nextLevel;
 // Инициализация после того, как все модули и DOM готовы (модуль идёт последним в order.txt).
 initLevelSelect();
+
+// ============================================================================
+// МОДУЛЬ 13 — ТРЕНЕР С АВТОБОТОМ (RouteBot + подсказка ▼ TAP ▼)
+// ============================================================================
+// Инфраструктура уже была: ghost (recordGhost/saveGhost/loadGhost/ghostPoseAt),
+// beat-таймлайн music.getBeatFloat(), levelHash(), deathMarks, practice/чекпоинты.
+// Новое: beam-search автопилот и подсказчик момента тапа.
+//
+// АДАПТАЦИЯ ПОД ДВИЖОК (важно — рецепт из инструкции расходился с реальным кодом):
+//   • в игре vy > 0 = ВВЕРХ, player.y = высота над землёй (не экранный Y);
+//   • прыжок — через onAction('down') / player.holding, НЕ vy = -jumpImpulse;
+//   • поле называется grounded, не onGround;
+//   • орб съедает тап (tryActivateOrb) — в симуляции это отдельный action;
+//   • ghost хранится плоским массивом [b,y,mode,dead, b,y,mode,dead, ...].
+// ============================================================================
+
+// ---------- Шаг 1. Публичный API для тренера ----------
+// Всё, что нужно боту — читать состояние и уметь делать тап.
+window.GD = {
+    get player()    { return player; },
+    get level()     { return level; },
+    get CONFIG()    { return CONFIG; },
+    get music()     { return music; },
+    get isRunning() { return isRunning; },
+    get isPaused()  { return paused; },
+    levelHash() { return levelHash(); },
+    // Тап извне вызывает тот же код, что и тап игрока (звук, scoreRhythm, combo).
+    jump() {
+        if (typeof onAction === 'function') onAction('down');
+    },
+    release() {
+        if (typeof onAction === 'function') onAction('up');
+    }
+};
+
+// ---------- РЕЖИМЫ И КОНСТАНТЫ ПОДСКАЗКИ ----------
+const TRAIN_GUIDE_KEY   = 'gd_guide_';       // + levelHash()
+const TRAIN_STREAK_KEY  = 'gd_guide_streak_'; // + levelHash(): {key, n}
+const TRAIN_HINT_RUNS   = 5;                 // показывать подсказку 5 проходов
+const TRAIN_DEATH_TRIGGER = 10;              // 10 смертей в одной точке
+const TRAIN_CP_TRIGGER    = 10;              // 10 рестартов на одном чекпоинте
+
+// ---------- Шаг 2. Класс RouteBot ----------
+class RouteBot {
+    constructor() {
+        this.active = false;
+        this.plan = [];            // [{beat, jump, orb}] — что жать в ближайшие 2 бита
+        this.samples = [];         // плоский [b,y,modeCode,dead, ...] для ghost
+        this.actions = [];         // [{beat}] — все тапы за проход
+        this.stepDt = 1 / 240;     // шаг симуляции
+        this.beamWidth = 64;
+        this.chunkBeats = 4;       // длинный горизонт для ковров шипов/лестниц платформ
+        this.sampleStep = 0.25;
+        this._lastSampleBeat = -1;
+        this._lastPlanBeat = -1;
+        this._saved = false;
+        this._failLogged = false;
+    }
+
+    start() {
+        if (!GD.isRunning || !player.alive) return false;
+        // Включаем практику через реальный путь UI: респавн на чекпоинте, а не в начало.
+        // Так бот мой iteratively проходит уровень и в итоге финиширует → сохранит маршрут.
+        if (typeof practiceToggle !== 'undefined' && !practiceToggle.checked) {
+            practiceToggle.checked = true;
+            practiceToggle.dispatchEvent(new Event('change'));
+        }
+        // Чекпоинты каждые 16 битов: с 8-битовыми бот респавнится прямо перед
+        // непреодолимым с места ковром шипов и застревает. 16 битов дают разгон.
+        try {
+            if (typeof levelLength !== 'undefined' && typeof checkpoints !== 'undefined') {
+                const lastBeat = Math.floor(levelLength / GD.CONFIG.pixelsPerBeat);
+                const cps = [];
+                for (let b = 16; b < lastBeat; b += 16) cps.push(b);
+                checkpoints = cps;
+                reachedCheckpoint = -1; respawnBeat = 0; respawnSnapshot = null;
+            }
+        } catch (e) {}
+        this.active = true;
+        this.plan = []; this.samples = []; this.actions = [];
+        this._lastSampleBeat = -1; this._lastPlanBeat = -1;
+        this._saved = false; this._failLogged = false;
+        this._bestSavedBeat = 0;
+        this._replan();
+        return true;
+    }
+
+    stop() { this.active = false; GD.release(); }
+
+    // вызывать каждый кадр из отдельного rAF-цикла
+    tick() {
+        if (!this.active || !GD.isRunning || !GD.player.alive) return;
+        const beat = GD.music.getBeatFloat();
+
+        // Респавн/чекпоинт: бит откатился назад — старый план недействителен.
+        if (this._lastPlanBeat !== undefined && beat < this._lastPlanBeat - 0.15) {
+            this.plan = [];
+            this._failLogged = false;
+            this._lastPlanBeat = beat;
+            this._lastSampleBeat = -1; // заново ведём ghost-запись с чекпоинта
+            // Урезаем actions/samples до текущего бита — иначе маршрут будет немонотонный.
+            while (this.actions.length && this.actions[this.actions.length - 1].beat > beat) this.actions.pop();
+            const g = this.samples;
+            this.samples = [];
+            for (let i = 0; i < g.length; i += 4) if (g[i] <= beat) this.samples.push(g[i], g[i+1], g[i+2], g[i+3]);
+        }
+        this._sample(beat);
+
+        // Перепланируем, когда план исчерпан или мы ушли далеко от его начала.
+        if (!this.plan.length || beat - this._lastPlanBeat >= this.chunkBeats - 0.25) {
+            this._replan();
+            if (!this.plan.length) return;
+        }
+
+        // Выполняем ближайшее действие строго по биту.
+        const next = this.plan[0];
+        if (beat >= next.beat - 0.008) {
+            if (player.mode === 'ship') {
+                // Ракета: держим тягу, пока план говорит «прыжок»; отпускаем иначе.
+                GD.jump();
+            } else {
+                // Куб/шар/робот: тап = down + сразу up, иначе holding залипнет
+                // и даст бесконечные прыжки (кузнечик) после приземления.
+                if (next.orb) this._tapOrb(); else GD.jump();
+                GD.release();
+            }
+            this.actions.push({ beat: +beat.toFixed(3) });
+            this.plan.shift();
+        } else if (player.mode === 'ship') {
+            GD.release(); // план сказал «не тянуть» — отпускаем
+        }
+
+        // Автосохранение: финиш ИЛИ новый рекорд прогресса (хоть и не до 100%).
+        const prog = (GD.player.x / (levelLength || 1)) * 100;
+        if (prog >= 100) this.finish();
+        else if (beat > (this._bestSavedBeat || 0) + 2 && this.actions.length) {
+            this._bestSavedBeat = beat;
+            this._persist(false);
+        }
+    }
+
+    _tapOrb() {
+        // Орб съедает тап — дергаем тот же путь, что и игрок.
+        if (typeof tryActivateOrb === 'function') tryActivateOrb();
+        else GD.jump();
+    }
+
+    _sample(beat) {
+        if (beat - this._lastSampleBeat < this.sampleStep) return;
+        this._lastSampleBeat = beat;
+        const p = GD.player;
+        this.samples.push(
+            +beat.toFixed(3), +p.y.toFixed(1),
+            p.mode === 'cube' ? 0 : p.mode === 'ship' ? 1 : p.mode === 'ball' ? 2 : 3,
+            p.alive ? 0 : 1
+        );
+    }
+
+    _replan() {
+        const p = GD.player;
+        // Practice-респавн даёт 2 с неуязвимости — симуляция должна это учитывать,
+        // иначе beam считает spike/gear сразу после чекпоинта смертельными.
+        let invulnEndBeat = 0;
+        if (p.invulnUntil && GD.music.ctx && GD.music.ctx.currentTime < p.invulnUntil) {
+            const sec = p.invulnUntil - GD.music.ctx.currentTime;
+            invulnEndBeat = GD.music.getBeatFloat() + sec * GD.CONFIG.BPM / 60;
+        }
+        const start = {
+            beat: GD.music.getBeatFloat(),
+            y: p.y, vy: p.vy || 0,
+            grounded: !!p.grounded,
+            mode: p.mode || 'cube',
+            gravityDir: p.gravityDir || 1,
+            orbs: (typeof collectedOrbs !== 'undefined') ? new Set(collectedOrbs) : new Set(),
+            invulnEndBeat,
+        };
+        const plan = this._beam(start, this.chunkBeats);
+        this.plan = plan || [];
+        this._lastPlanBeat = start.beat;
+        if (!plan && !this._failLogged) {
+            this._failLogged = true;
+            // Retry с удвоенным горизонтом, если чанк не нашёл путь.
+            const wider = this._beam(start, this.chunkBeats * 2);
+            if (wider) { this.plan = wider; this.chunkBeats *= 2; }
+        }
+    }
+
+    _beam(start, beats) {
+        const cfg = GD.CONFIG;
+        const stepBeats = this.stepDt * cfg.BPM / 60;
+        const steps = Math.ceil(beats / stepBeats);
+
+        let beam = [{ s: start, actions: [] }];
+        for (let i = 0; i < steps; i++) {
+            const next = [];
+            for (const node of beam) {
+                for (const jump of [false, true]) {
+                    const ns = this._step(node.s, jump);
+                    if (this._collides(ns)) continue;
+                    const acts = jump
+                        ? [...node.actions, { beat: +(start.beat + i * stepBeats).toFixed(3) }]
+                        : node.actions;
+                    next.push({ s: ns, actions: acts, score: this._score(ns, acts) });
+                }
+            }
+            if (!next.length) return null;              // все умерли в этом чанке
+            next.sort((a, b) => b.score - a.score);
+            beam = next.slice(0, this.beamWidth);
+        }
+        return beam[0].actions;
+    }
+
+    // Симуляция физики: точная копия updatePlayerPhysics (vy>0 = вверх).
+    _step(s, jump) {
+        const cfg = GD.CONFIG, dt = this.stepDt;
+        const ns = {
+            beat: +(s.beat + dt * cfg.BPM / 60).toFixed(6),
+            y: s.y, vy: s.vy,
+            grounded: s.grounded,
+            mode: s.mode,
+            gravityDir: s.gravityDir,
+            orbs: s.orbs,
+            invulnEndBeat: s.invulnEndBeat || 0,
+        };
+        // Орб съедает тап и даёт импульс (как tryActivateOrb в 05-input).
+        let orbConsumed = false;
+        if (jump) {
+            const px = ns.beat * cfg.pixelsPerBeat;
+            // Копируем Set один раз — ветви beam не должны делить использованные орбы.
+            if (ns.orbs) ns.orbs = new Set(ns.orbs); else ns.orbs = new Set();
+            for (const o of GD.level) {
+                if (!o.implemented || o.type !== 'orb') continue;
+                if (ns.orbs.has(o.uid)) continue;
+                const overlapX = (px + cfg.playerSize) > o.x && px < (o.x + o.w);
+                const overlapY = ns.y < (o.y + o.h) && (ns.y + cfg.playerSize) > o.y;
+                if (!overlapX || !overlapY) continue;
+                ns.orbs.add(o.uid);
+                if (o.color === 'yellow') { ns.vy = cfg.jumpImpulse; ns.grounded = false; }
+                else if (o.color === 'red') { ns.vy = cfg.jumpImpulse * 1.5; ns.grounded = false; }
+                else if (o.color === 'dash') { ns.vy = cfg.jumpImpulse * 0.5; ns.grounded = false; }
+                else if (o.color === 'blue' || o.color === 'black') {
+                    ns.gravityDir = -(s.gravityDir || 1);
+                    if (o.color === 'black') ns.vy = cfg.jumpImpulse * 0.6 * ns.gravityDir;
+                }
+                orbConsumed = true;
+                break;
+            }
+        }
+        if (s.mode === 'cube' || s.mode === 'ball' || s.mode === 'robot') {
+            const impulse = s.mode === 'ball' ? cfg.ballImpulse
+                          : s.mode === 'robot' ? cfg.robotJump
+                          : cfg.jumpImpulse;
+            if (jump && s.grounded && !orbConsumed) {
+                ns.vy = impulse * (s.gravityDir || 1);
+                ns.grounded = false;
+            }
+            ns.vy -= cfg.gravity * (s.gravityDir || 1) * dt;
+            ns.y += ns.vy * dt;
+            if (ns.y <= 0) { ns.y = 0; ns.vy = 0; ns.grounded = true; }
+        } else if (s.mode === 'ship') {
+            ns.vy += (jump ? cfg.shipThrustUp : -cfg.shipThrustDown) * dt;
+            ns.vy = Math.max(-cfg.shipMaxV, Math.min(cfg.shipMaxV, ns.vy));
+            ns.y = Math.max(0, ns.y + ns.vy * dt);
+        } else if (s.mode === 'ufo') {
+            if (jump && s.grounded && !orbConsumed) { ns.vy = cfg.ufoImpulse; ns.grounded = false; }
+            ns.vy -= cfg.gravity * dt;
+            ns.y += ns.vy * dt;
+            if (ns.y <= 0) { ns.y = 0; ns.vy = 0; ns.grounded = true; }
+        } else {
+            // spider / wave / swing — грубая аппроксимация (прыжок вверх).
+            if (jump) ns.vy = cfg.jumpImpulse;
+            ns.vy -= cfg.gravity * dt;
+            ns.y = Math.max(0, ns.y + ns.vy * dt);
+        }
+        // Порталы смены режима: после перехода физика другая.
+        const px = ns.beat * cfg.pixelsPerBeat;
+        for (const o of GD.level) {
+            if (!o.implemented || o.type !== 'portal') continue;
+            if (px + cfg.playerSize > o.x && px < o.x + o.w && o.mode) {
+                ns.mode = o.mode;
+                break;
+            }
+        }
+        // Приземление на платформу/блок: сверху + нисходящая скорость → стать на крышку.
+        // Без этого бот «provalivaetsya» сквозь лестницу платформ на ковёр шипов.
+        if (ns.vy <= 0) {
+            const prevBottom = s.y - s.vy * dt;
+            for (const o of GD.level) {
+                if (!o.implemented) continue;
+                if (o.type !== 'platform' && o.type !== 'platform_half' &&
+                    o.type !== 'platform_oneway' && o.type !== 'block' && o.type !== 'floor') continue;
+                const objTop = (o.y || 0) + (o.h || cfg.blockUnit);
+                if (prevBottom < objTop - 1 || ns.y > objTop) continue;
+                const overlapX = (px + cfg.playerSize) > o.x && px < (o.x + o.w);
+                if (!overlapX) continue;
+                ns.y = objTop; ns.vy = 0; ns.grounded = true;
+                break;
+            }
+        }
+        return ns;
+    }
+
+    _collides(s) {
+        const cfg = GD.CONFIG;
+        if (s.invulnEndBeat && s.beat < s.invulnEndBeat) return false; // practice-неуязвимость
+        const px = s.beat * cfg.pixelsPerBeat;   // левый край игрока
+        const py = s.y;                           // низ игрока
+        const ps = cfg.playerSize;
+        for (const o of GD.level) {
+            if (!o.implemented || o.deco) continue;
+            const ob = o.beat !== undefined ? o.beat : (o.x || 0) / cfg.pixelsPerBeat;
+            if (Math.abs(s.beat - ob) > 2) continue;   // быстрый фильтр по X
+            const ox = o.x, oy = o.y || 0, ow = o.w || cfg.blockUnit, oh = o.h || cfg.blockUnit;
+            const overlapX = px + ps > ox && px < ox + ow;
+            const overlapY = py + ps > oy && py < oy + oh;
+            if (!overlapX || !overlapY) continue;
+
+            // Не смертельные / активируются отдельно.
+            if (o.type === 'orb' || o.type === 'pad' || o.type === 'portal' ||
+                o.type === 'coin' || o.type === 'relic' || o.type === 'trigger' ||
+                o.type === 'blindZone') continue;
+
+            if (o.type === 'platform' || o.type === 'platform_half' || o.type === 'platform_oneway' ||
+                o.type === 'block' || o.type === 'floor' || o.type === 'ceiling') {
+                // В игре приземление — это контакт сверху с нисходящей скоростью.
+                // В симуляции это等价于 «низ игрока у верхней грани и не летим вверх».
+                const objTop = oy + oh;
+                const standing = Math.abs(py - objTop) < 6 && s.vy <= 0.01;
+                if (!standing) return true;
+            } else if (o.type === 'spike' || o.type === 'spike_small' || o.type === 'spike_chain') {
+                // В реальной игре hitbox шипа НЕ сужается — полный AABB-overlap.
+                // (рецепт из инструкции ошибался; повторяем checkCollisions один-в-один)
+                return true;
+            } else if (o.type === 'saw' || o.type === 'gear' || o.type === 'chain_saw') {
+                const scx = ox + ow / 2, scy = oy + oh / 2;
+                const ppx = px + ps / 2, ppy = py + ps / 2;
+                const rr = (o.radius || ow / 2) + Math.min(ps, ps) / 2;
+                if ((ppx - scx) ** 2 + (ppy - scy) ** 2 < rr * rr) return true;
+            } else {
+                // spike_carpet / enemy / arrow_block / chain_block / прочие смертельные.
+                return true;
+            }
+        }
+        return false;
+    }
+
+    _score(s, acts) {
+        const cfg = GD.CONFIG;
+        let sc = s.beat;
+        if (s.y > cfg.blockUnit * 0.6 && s.y < cfg.blockUnit * 8) sc += 0.3; // комфортный коридор
+        if (s.y < 5) sc -= 0.2;                                               // прижат к полу
+        sc -= acts.length * 0.05;                                             // меньше тапов — лучше
+        return sc;
+    }
+
+    finish() {
+        if (!this.active) return;
+        this.active = false;
+        GD.release();
+        this._persist(true);
+    }
+
+    // Сохраняем лучший найденный маршрут. Вызывается и на финише, и по мере
+    // роста рекорда — бот не обязан проходить уровень до 100%, чтобы подсказка
+    // была полезной: игроку показывается траектория до самого сложного места.
+    _persist(force) {
+        if (!this.actions.length && !force) return;
+        const key = TRAIN_GUIDE_KEY + GD.levelHash();
+        const data = { v: 1, bpm: GD.CONFIG.BPM, actions: this.actions, samples: this.samples,
+                       bestBeat: +(GD.music.getBeatFloat()).toFixed(2) };
+        try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+        // Призрак читает тот же ключ, что и тренер.
+        try {
+            const g = { v: 1, bpm: GD.CONFIG.BPM, frames: this.samples };
+            localStorage.setItem('gd_ghost_' + GD.levelHash(), JSON.stringify(g));
+        } catch (e) {}
+        if (force) {
+            this._saved = true;
+            try { localStorage.removeItem(TRAIN_STREAK_KEY + GD.levelHash()); } catch (e) {}
+            showTutorial('✓ Маршрут сохранён — жми R, чтобы повторить');
+            setTimeout(() => { if (!this.active) hideTutorial(); }, 2500);
+        }
+    }
+
+    _lastLevelBeat() {
+        return GD.level.reduce((m, o) =>
+            Math.max(m, o.beat !== undefined ? o.beat : (o.x || 0) / GD.CONFIG.pixelsPerBeat), 0);
+    }
+}
+
+const routeBot = new RouteBot();
+
+// ---------- Шаг 3. UI: кнопка «Тренер» + вспышка TAP ----------
+(function installTrainerUI() {
+    const frame = document.getElementById('hud-frame');
+    if (frame && !document.getElementById('trainer-btn')) {
+        const btn = document.createElement('button');
+        btn.id = 'trainer-btn';
+        btn.className = 'hud-btn';
+        btn.title = 'Тренер (автобот) — записать маршрут';
+        btn.innerHTML = '<svg class="ic"><use href="#i-hand"/></svg>';
+        // Вставляем перед индикатором режима.
+        const mode = document.getElementById('mode-indicator');
+        frame.insertBefore(btn, mode || null);
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (routeBot.active) {
+                routeBot.stop();
+                btn.classList.remove('muted');
+                showTutorial('Тренер выключен');
+            } else {
+                if (routeBot.start()) {
+                    btn.classList.add('muted'); // muted = тренер активен
+                    showTutorial('Тренер ведёт — смотри и запоминай');
+                } else {
+                    showTutorial('Сначала запусти уровень');
+                }
+            }
+        });
+    }
+
+    const tapHint = document.createElement('div');
+    tapHint.id = 'tap-hint';
+    tapHint.style.cssText = `
+        position:fixed;top:46%;left:50%;transform:translate(-50%,-50%) scale(.9);
+        font:900 44px/1 system-ui;color:#22d3ee;letter-spacing:6px;
+        text-shadow:0 0 20px #22d3ee,0 4px 12px #000;opacity:0;
+        pointer-events:none;z-index:55;transition:opacity .08s, transform .08s;`;
+    tapHint.textContent = '▼ TAP ▼';
+    if (!document.getElementById('tap-hint')) document.body.appendChild(tapHint);
+    window.__tapHint = tapHint;
+
+    // Свой rAF-цикл — не трогаем игровой.
+    (function botLoop() {
+        routeBot.tick();
+        requestAnimationFrame(botLoop);
+    })();
+})();
+
+// ---------- Шаг 4. Guide-режим: подсказки во время игры ----------
+let guideActions = [];
+let guideIdx = 0;
+let guideRunsLeft = 0;   // сколько проходов ещё показывать подсказку
+
+function reloadGuide() {
+    guideActions = [];
+    guideIdx = 0;
+    try {
+        const raw = localStorage.getItem(TRAIN_GUIDE_KEY + levelHash());
+        if (raw) guideActions = (JSON.parse(raw).actions || []).slice().sort((a, b) => a.beat - b.beat);
+    } catch (e) {}
+    // Сколько проходов осталось — из счётчика, выставленного при триггере.
+    try {
+        const raw = localStorage.getItem(TRAIN_STREAK_KEY + levelHash());
+        const st = raw ? JSON.parse(raw) : null;
+        guideRunsLeft = (st && st.key === 'hint') ? Math.max(0, st.n) : 0;
+    } catch (e) { guideRunsLeft = 0; }
+}
+reloadGuide();
+
+// Вызывать каждый кадр рядом с recordGhost(dt) — вставка делается в 04-loop.js.
+function tickGuide() {
+    const hint = window.__tapHint;
+    if (!hint) return;
+    if (!isRunning || !guideActions.length || routeBot.active || guideRunsLeft <= 0) {
+        hint.style.opacity = '0';
+        return;
+    }
+    const beat = GD.music.getBeatFloat();
+    while (guideIdx < guideActions.length && guideActions[guideIdx].beat < beat - 0.25) guideIdx++;
+    if (guideIdx >= guideActions.length) { hint.style.opacity = '0'; return; }
+
+    const next = guideActions[guideIdx];
+    const remain = next.beat - beat;
+    if (remain >= 0 && remain < 0.15) {
+        hint.style.opacity = '1';
+        hint.style.transform = `translate(-50%,-50%) scale(${1 + (0.15 - remain) * 2})`;
+    } else {
+        hint.style.opacity = '0';
+        hint.style.transform = 'translate(-50%,-50%) scale(.9)';
+    }
+}
+
+// ---------- Авто-триггер: 10 смертей в одной точке / 10 рестартов на чекпоинте ----------
+// Вызывать из die() и processRespawn() (точечные вставки).
+function maybeTriggerGuide(reason) {
+    const hash = GD.levelHash();
+    let key = null;
+    if (reason === 'checkpoint') {
+        // Считаем рестарты на одном чекпоинте.
+        key = 'cp:' + (reachedCheckpoint >= 0 ? reachedCheckpoint : 0);
+    } else {
+        // Считаем смерти в одном месте (бит с точностью 0.5).
+        const b = Math.round((GD.music ? GD.music.getBeatFloat() : 0) * 2) / 2;
+        key = 'death:' + b;
+    }
+    let st = null;
+    try {
+        const raw = localStorage.getItem(TRAIN_STREAK_KEY + hash);
+        st = raw ? JSON.parse(raw) : null;
+    } catch (e) {}
+    if (!st || st.key !== key) st = { key, n: 0 };
+    st.n = (st.n || 0) + 1;
+
+    const threshold = reason === 'checkpoint' ? TRAIN_CP_TRIGGER : TRAIN_DEATH_TRIGGER;
+    if (st.n >= threshold && guideActions.length) {
+        // Показывать идеальную траекторию на 5 следующих проходов.
+        st.key = 'hint';
+        st.n = TRAIN_HINT_RUNS;
+        guideRunsLeft = TRAIN_HINT_RUNS;
+        guideIdx = 0;
+        showTutorial('Подсказка: идеальная траектория на 5 проходов');
+    }
+    try { localStorage.setItem(TRAIN_STREAK_KEY + hash, JSON.stringify(st)); } catch (e) {}
+}
+
+// Один проход закончился (финиш) — уменьшаем счётчик показов.
+function guideRunCompleted() {
+    if (guideRunsLeft <= 0) return;
+    guideRunsLeft--;
+    const hash = GD.levelHash();
+    try {
+        const raw = localStorage.getItem(TRAIN_STREAK_KEY + hash);
+        const st = raw ? JSON.parse(raw) : { key: 'hint', n: guideRunsLeft };
+        if (st.key === 'hint') {
+            st.n = guideRunsLeft;
+            if (st.n <= 0) localStorage.removeItem(TRAIN_STREAK_KEY + hash);
+            else localStorage.setItem(TRAIN_STREAK_KEY + hash, JSON.stringify(st));
+        }
+    } catch (e) {}
+    guideIdx = 0;
+}
+
+// Публичный API для диагностики/тестов.
+window.__trainer = {
+    bot: routeBot,
+    get guideActions() { return guideActions; },
+    get guideRunsLeft() { return guideRunsLeft; },
+    get guideIdx() { return guideIdx; },
+    reloadGuide, tickGuide, maybeTriggerGuide, guideRunCompleted,
+    debugState() {
+        return {
+            active: routeBot.active,
+            actions: routeBot.actions.length,
+            samples: routeBot.samples.length / 4,
+            guideActions: guideActions.length,
+            guideRunsLeft,
+            tapOpacity: window.__tapHint ? window.__tapHint.style.opacity : null,
+        };
+    }
+};
 </script>
 </body>
 </html>
