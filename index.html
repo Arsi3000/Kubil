@@ -2018,6 +2018,19 @@ const LEVEL_DATA = {
     { type: 'chain_block', beat: 120 },
     // 9/9: маленькая пика перед финалом (3-я треть) — 3-я треть доведена до +25%.
     { type: 'spike_small', beat: 139 },
+    // ПЛАН 4: вторая половина первой карты (beat 75–150). Препятствий в
+    // первой половине 26 → добавляем 26 + 15% = 30 всеми видами, шаг 2.4 бита.
+    ...Array.from({ length: 30 }, (_, i) => {
+        const beat = 82 + i * 2.2;                  // 82 … 145.8 (пусто до 101)
+        const kinds = [
+            { type:'spike_small' }, { type:'spike' },
+            { type:'spike_carpet', fromBeat:beat, toBeat:beat + 0.5 },
+            { type:'spike_small', v:1 }, { type:'platform', v:2, w:1.2 },
+            { type:'spike', v:1 }, { type:'chain_block' },
+            { type:'platform', v:3, w:1 }
+        ];
+        return { ...kinds[i % kinds.length], beat };
+    }),
 ] };
 
 let level = [], levelLength = 0;
@@ -2222,15 +2235,14 @@ function normalizeObject(raw) {
 function buildLevel(data) {
     clearDeathMarks(); // #7: смена уровня — полная очистка
     const objects = (data.objects || []).map(normalizeObject);
-    // D3: декоративный слой — фон/колонны/передний план. Не материальный, проходимость не меняет.
+    // D3: вместо разбросанных декоративных блоков («буквы») — бусты-орбы.
+    // Орбы полезны (ускоряют/подбрасывают), в отличие от мёртвого декора.
     const maxBeat = Math.floor(objects.length ? Math.max(...objects.map(o => o.beat)) + 8 : 96);
     const deco = [];
+    const ORB_COLORS = ['yellow','blue','red'];
     for (let b = 1; b < maxBeat; b += 2) {
-        deco.push(normalizeObject({ type:'deco_block', beat:b, v: 10 + (b % 3), w: 2, h: 1, z: -2 }));
-        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.5, v: (b % 4), w: 1, h: 2, z: 8 }));
-        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.25, v: 7 + (b % 3), w: 1, h: 1, z: -1 }));
-        deco.push(normalizeObject({ type:'deco_block', beat:b + 0.75, v: 2 + (b % 3), w: 1, h: 1, z: 6 }));
-        if (b % 4 === 0) deco.push(normalizeObject({ type:'deco_block', beat:b, v: 5 + (b % 2), w: 1, h: 3, z: -1 }));
+        deco.push(normalizeObject({ type:'orb', beat:b, color:ORB_COLORS[b % 3], v: 6 + (b % 3), y: 100 + (b % 4) * 25 }));
+        if (b % 4 === 0) deco.push(normalizeObject({ type:'orb', beat:b + 0.5, color:'dash', v: 2 + (b % 3), y: 80 }));
     }
     objects.push(...deco);
     const lastX = objects.length ? Math.max(...objects.map(o => o.x + o.w)) : 0;
