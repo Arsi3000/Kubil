@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "format": "mp3 160 kbps, 44100 Hz, stereo",
+  "loop": true,
+  "note": "Длина каждого файла кратна целому числу тактов 4/4, стык сведён кроссфейдом 0.35 с — петля бесшовная, бит-сетка не уезжает. Офсета нет: фаза бита считается от начала файла.",
+  "tracks": [
+    {
+      "loc": "pustyea",
+      "file": "pustyea-112.mp3",
+      "bpm": 112,
+      "bars": 32,
+      "duration": 68.57,
+      "key": "E minor",
+      "source": "Skin Rush, такты 18-49; -1 полутон; низ +4 дБ на 70 Гц, вырез 260 Гц, мягкое эхо"
+    },
+    {
+      "loc": "les",
+      "file": "les-104.mp3",
+      "bpm": 104,
+      "bars": 32,
+      "duration": 73.85,
+      "key": "F# minor",
+      "source": "Skin Rush, такты 8-39; +1 полутон; highpass 115 Гц, верх +2 дБ, хорус, короткое эхо"
+    },
+    {
+      "loc": "military",
+      "file": "military-144.mp3",
+      "bpm": 144,
+      "bars": 32,
+      "duration": 53.33,
+      "key": "E minor",
+      "source": "барабаны Skin Rush (такты 20+) + пэд Mesmerizing Galaxy (+1 полутон) + синтезированная бочка на каждую долю; acrusher 9 бит, aexciter"
+    },
+    {
+      "loc": "school",
+      "file": "school-124.mp3",
+      "bpm": 124,
+      "bars": 32,
+      "duration": 61.94,
+      "key": "G minor",
+      "source": "барабаны Skin Rush (такты 24+) + пэд Mesmerizing Galaxy (+4 полутона); верх +4 дБ, лёгкий acrusher 11 бит"
+    }
+  ]
+}
