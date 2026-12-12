@@ -1,44 +1,20 @@
 {
-  "version": 1,
+  "version": 2,
   "format": "mp3 160 kbps, 44100 Hz, stereo",
   "loop": true,
-  "note": "Длина каждого файла кратна целому числу тактов 4/4, стык сведён кроссфейдом 0.35 с — петля бесшовная, бит-сетка не уезжает. Офсета нет: фаза бита считается от начала файла.",
+  "note": "Длина каждого файла кратна 32 тактам 4/4, стык сведён кроссфейдом 0.35 с. Петля бесшовная, фаза бита считается от начала файла (офсета нет).",
   "tracks": [
-    {
-      "loc": "pustyea",
-      "file": "pustyea-112.mp3",
-      "bpm": 112,
-      "bars": 32,
-      "duration": 68.57,
-      "key": "E minor",
-      "source": "Skin Rush, такты 18-49; -1 полутон; низ +4 дБ на 70 Гц, вырез 260 Гц, мягкое эхо"
-    },
-    {
-      "loc": "les",
-      "file": "les-104.mp3",
-      "bpm": 104,
-      "bars": 32,
-      "duration": 73.85,
-      "key": "F# minor",
-      "source": "Skin Rush, такты 8-39; +1 полутон; highpass 115 Гц, верх +2 дБ, хорус, короткое эхо"
-    },
-    {
-      "loc": "military",
-      "file": "military-144.mp3",
-      "bpm": 144,
-      "bars": 32,
-      "duration": 53.33,
-      "key": "E minor",
-      "source": "барабаны Skin Rush (такты 20+) + пэд Mesmerizing Galaxy (+1 полутон) + синтезированная бочка на каждую долю; acrusher 9 бит, aexciter"
-    },
-    {
-      "loc": "school",
-      "file": "school-124.mp3",
-      "bpm": 124,
-      "bars": 32,
-      "duration": 61.94,
-      "key": "G minor",
-      "source": "барабаны Skin Rush (такты 24+) + пэд Mesmerizing Galaxy (+4 полутона); верх +4 дБ, лёгкий acrusher 11 бит"
-    }
+    {"loc":"pustyea","file":"pustyea-112.mp3","bpm":112,"bars":32,"duration":68.57,
+     "key":"D minor","source":"TRAVMA — «Закричу на весь мир» (147.02 BPM), такты 56+, темп 0.762, тон −1 полутон",
+     "mood":"пустыня: тяжёлый низ, широкое эхо"},
+    {"loc":"les","file":"les-104.mp3","bpm":104,"bars":32,"duration":73.85,
+     "key":"E major","source":"Diamond Eyes / Different Heaven / EH!DE — My Heart x Everything (87.02 BPM), такты 8+, темп 1.195, тон +1 полутон",
+     "mood":"лес: светлая мелодия, highpass, лёгкий хорус"},
+    {"loc":"military","file":"military-144.mp3","bpm":144,"bars":32,"duration":53.33,
+     "key":"D minor","source":"Charles B / MOR3L / MOTi / Amero — O Fortuna (140 BPM), такты 16+ (хор), темп 1.029, тон без изменений",
+     "mood":"завод/база: хор и марш, битый край acrusher, aexciter"},
+    {"loc":"school","file":"school-124.mp3","bpm":124,"bars":32,"duration":61.94,
+     "key":"C# major","source":"Mesmerizing Galaxy Loop (124 BPM), такты 8+, темп 1.0 (как есть), тон +1 полутон",
+     "mood":"школа: яркий светлый луп, верх +3 дБ"}
   ]
 }
