@@ -4911,10 +4911,19 @@ try { window.__glowUninstall = installGlowOverride(ctx); } catch (e) { /* в ren
 // ПЛАН 6 / Этап 4а: JPEG-пластина фото-фона в base64 (встроено embed_photo.py).
 const PHOTO_DATA_URI = 'data:image/jpeg;base64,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';
 
-// Пластина лежит рядом с игрой на GitHub Pages и подгружается по сети при
-// первом заходе (дальше - из localStorage телефона). Встроенная выше копия
-// остаётся запасной: кадр рисуется сразу, без ожидания сети.
-const PHOTO_REMOTE_URL = "https://arsi3000.github.io/Kubil/assets/photo-pustyea.jpg";
+// Каждая локация получает свою фотографию. Файлы лежат рядом с игрой на
+// GitHub Pages и подгружаются по сети при заходе (дальше — из памяти телефона).
+// Встроенная выше процедурная пластина остаётся общей запасной: кадр рисуется
+// сразу, без ожидания сети, и в офлайне игра не остаётся пустой.
+const PHOTO_BASE = "https://arsi3000.github.io/Kubil/assets/";
+const PHOTO_URLS = {
+    'ПУСТЫЕЯ':       PHOTO_BASE + "photo-pustyea.jpg",
+    'ЛЕС':           PHOTO_BASE + "photo-les.jpg",
+    'MILITARY BASE': PHOTO_BASE + "photo-military.jpg",
+    'SCHOOL':        PHOTO_BASE + "photo-school.jpg",
+};
+// Старое имя — на случай, если где-то ещё читается. Указывает на первую локацию.
+const PHOTO_REMOTE_URL = PHOTO_URLS['ПУСТЫЕЯ'];
 
 // ============================================================
 //  ПЛАН 6 / Этап 4а: фото-фон (atmospheric backdrop)
@@ -4932,8 +4941,9 @@ const PHOTO_REMOTE_URL = "https://arsi3000.github.io/Kubil/assets/photo-pustyea.
 const _PHOTO = {
     w: 512, h: 288,
     loaded: false,
-    plateImg: null,              // процедурная пластина (запасная)
-    photoImg: null,              // фото из сети или кэша
+    plateImg: null,              // процедурная пластина (запасная, общая)
+    photoImg: null,              // последнее загруженное фото (для диагностики)
+    byLoc: Object.create(null),  // имя локации -> {img, started, failed}
     img: null,                   // не используется, оставлено для совместимости
     cache: Object.create(null),   // палитра -> {canvas, tint}
     // Base64 JPEG-пластина подставляется сборкой (см. scripts/embed_photo.py).
@@ -4947,17 +4957,33 @@ const _PHOTO = {
     parallax: 0.15,
 };
 
-function _photoCanvas() {
-    return _PHOTO.photoImg || _PHOTO.plateImg || null;
+// Картинка для конкретной локации. Порядок: её фото -> общая пластина.
+function _photoCanvasFor(name) {
+    const e = _PHOTO.byLoc[name];
+    if (e && e.img) return e.img;
+    return _PHOTO.plateImg || null;
+}
+
+// Есть ли у локации настоящее фото (а не запасная пластина).
+function _photoHasReal(name) {
+    const e = _PHOTO.byLoc[name];
+    return !!(e && e.img);
+}
+
+// Имя локации по объекту палитры.
+function _photoLocName(loc) {
+    if (!loc) return 'ПУСТЫЕЯ';
+    const n = loc.name || loc.id || 'ПУСТЫЕЯ';
+    return PHOTO_URLS[n] ? n : (PHOTO_URLS[String(n).toUpperCase()] ? String(n).toUpperCase() : 'ПУСТЫЕЯ');
 }
 
 // Препроцессинг пластины: downscale до 1/4 + upscale (дешёвый box-blur),
 // затем дуотон в палитру локации через 'source-in'/'source-atop'.
-function _buildPhotoVariant(skyTop, skyBottom, groundColor, accent) {
-    const key = [skyTop, skyBottom, groundColor, accent].join('|');
+function _buildPhotoVariant(name, skyTop, skyBottom, groundColor, accent) {
+    const key = [name, skyTop, skyBottom, groundColor, accent].join('|');
     let v = _PHOTO.cache[key];
     if (v) return v;
-    const src = _photoCanvas();
+    const src = _photoCanvasFor(name);
     if (!src) return null;
     const W = _PHOTO.w, H = _PHOTO.h;
     // 1) box-blur 1/4
@@ -5011,8 +5037,8 @@ function _buildPhotoVariant(skyTop, skyBottom, groundColor, accent) {
     // 3) Глубина: верх темнее (там HUD и «небо»), низ чуть светлее.
     //    Умножение сохраняет фактуру, но даёт объём.
     const shade = tg.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, '#4a3520');
-    shade.addColorStop(0.5, '#c0a37a');
+    shade.addColorStop(0, '#4a4a4a');
+    shade.addColorStop(0.55, '#c8c8c8');
     shade.addColorStop(1, '#ffffff');
     tg.globalCompositeOperation = 'multiply';
     tg.fillStyle = shade;
@@ -5042,7 +5068,9 @@ function _buildPhotoVariant(skyTop, skyBottom, groundColor, accent) {
     return v;
 }
 
-const PHOTO_CACHE_KEY = 'gd_photo_plate_' + (_PHOTO.remote ? _PHOTO.remote.length : 0);
+// Ключ кэша — на каждую локацию свой: иначе лес подменялся бы школой.
+const PHOTO_CACHE_PREFIX = 'gd_photo_v2_';
+function _cacheKeyFor(name) { return PHOTO_CACHE_PREFIX + name; }
 
 // Ставит картинку фоном. Сброс кэша вариантов обязателен: иначе дуотон
 // останется посчитанным по старой (процедурной) пластине.
@@ -5057,18 +5085,40 @@ function _loadImage(src, onReady) {
     img.src = src;
 }
 
-function _readCachedPhoto() {
-    try { return localStorage.getItem(PHOTO_CACHE_KEY) || ''; } catch (e) { return ''; }
+function _readCachedPhoto(name) {
+    try { return localStorage.getItem(_cacheKeyFor(name)) || ''; } catch (e) { return ''; }
 }
 
-function _writeCachedPhoto(dataURI) {
-    try { localStorage.setItem(PHOTO_CACHE_KEY, dataURI); } catch (e) { /* квота — не беда */ }
+function _writeCachedPhoto(name, dataURI) {
+    try { localStorage.setItem(_cacheKeyFor(name), dataURI); } catch (e) { /* квота — не беда */ }
 }
 
-// Загрузка пластины из сети. Молчаливая: не вышло — остаёмся на процедурной.
-function _loadRemotePhoto() {
-    if (!_PHOTO.remote || typeof fetch !== 'function') return;
-    fetch(_PHOTO.remote, { cache: 'force-cache' })
+// Освобождаем место под фото: старый единый ключ больше не нужен.
+function _dropLegacyCache() {
+    try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf('gd_photo_plate_') === 0) localStorage.removeItem(k);
+        }
+    } catch (e) {}
+}
+
+// Загрузка фото локации. Молчаливая: не вышло — остаёмся на общей пластине.
+// Вызывается один раз на локацию: повторные заходы в ту же зону бесплатны.
+function _loadLocPhoto(name) {
+    const e = _PHOTO.byLoc[name];
+    if (!e || e.started) return;
+    e.started = true;
+    const url = PHOTO_URLS[name] || _PHOTO.remote;
+    const cached = _readCachedPhoto(name);
+    const apply = img => {
+        e.img = img;
+        _PHOTO.photoImg = img;
+        _photoHardReset();   // пересчитать тонирование с нуля
+    };
+    if (cached) { _loadImage(cached, apply); return; }
+    if (!url || typeof fetch !== 'function') return;
+    fetch(url, { cache: 'force-cache' })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
         .then(blob => new Promise((res, rej) => {
             const fr = new FileReader();
@@ -5077,28 +5127,33 @@ function _loadRemotePhoto() {
             fr.readAsDataURL(blob);
         }))
         .then(dataURI => {
-            _writeCachedPhoto(dataURI);
-            _loadImage(dataURI, img => {
-                _PHOTO.photoImg = img;
-                _photoHardReset();   // пересчитать тонирование с нуля
-            });
+            _writeCachedPhoto(name, dataURI);
+            _loadImage(dataURI, apply);
         })
-        .catch(() => { /* офлайн или 404 — процедурная пластина уже в кадре */ });
+        .catch(() => { e.failed = true; /* офлайн или 404 — общая пластина в кадре */ });
+}
+
+// Завести запись локации (без сети) — чтобы drawPhotoBackdrop мог её найти.
+function _ensureLoc(name) {
+    if (!_PHOTO.byLoc[name]) _PHOTO.byLoc[name] = { img: null, started: false, failed: false };
+    return _PHOTO.byLoc[name];
 }
 
 function initPhotoBackdrop() {
+    _dropLegacyCache();
     // 1) мгновенно: встроенная процедурная пластина — кадр не пустой даже офлайн.
     if (_PHOTO.dataURI) {
-        _loadImage(_PHOTO.dataURI, img => { _PHOTO.plateImg = img; });
+        _loadImage(_PHOTO.dataURI, img => { _PHOTO.plateImg = img; _photoHardReset(); });
     }
-    // 2) фото из кэша телефона, если уже качали.
-    const cached = _readCachedPhoto();
-    if (cached) {
-        _loadImage(cached, img => { _PHOTO.photoImg = img; _photoHardReset(); });
-        return;
-    }
-    // 3) из сети — в фоне.
-    _loadRemotePhoto();
+    // 2) заводим все локации и тянем их фото: из кэша сразу, иначе из сети.
+    const names = Object.keys(PHOTO_URLS || {});
+    for (const n of names) _ensureLoc(n);
+    // Первая по списку (стартовая) — без задержки, остальные с небольшим
+    // разбегом, чтобы не забивать канал четырьмя запросами разом.
+    names.forEach((n, i) => {
+        if (i === 0) { _loadLocPhoto(n); return; }
+        setTimeout(() => { try { _loadLocPhoto(n); } catch (e) {} }, 400 * i);
+    });
 }
 
 // Состояние кроссфейда локаций: смена палитры плавно подмешивает новый вариант.
@@ -5130,8 +5185,11 @@ function _photoTick(nowMs, key, variant) {
 
 // Рисует фото-фон вarea [0..w] x [0..groundY]. Возвращает true, если нарисовал.
 function drawPhotoBackdrop(ctx, w, groundY, cameraX, camY, loc, nowMs) {
-    if (!_photoCanvas()) return false;
-    const variant = _buildPhotoVariant(loc.skyTop, loc.skyBottom, loc.groundColor, loc.accent);
+    const name = _photoLocName(loc);
+    _ensureLoc(name);
+    _loadLocPhoto(name);                 // первый заход в зону — тянем её фото
+    if (!_photoCanvasFor(name)) return false;
+    const variant = _buildPhotoVariant(name, loc.skyTop, loc.skyBottom, loc.groundColor, loc.accent);
     if (!variant) return false;
     _photoTick(nowMs, variant.key, variant);
     const par = _PHOTO.parallax;
@@ -5172,14 +5230,37 @@ try { initPhotoBackdrop(); } catch (e) { /* без фото — исходный
 // Нужен рендеру: когда фото-фон в кадре, процедурная сетка кубов лишняя —
 // она забивает фактуру и стоит 679 fillRect на кадр.
 function photoBackdropActive() {
-    try { return !!(_PHOTO && _PHOTO.photoImg); } catch (e) { return false; }
+    try {
+        if (!_PHOTO) return false;
+        for (const k in _PHOTO.byLoc) if (_PHOTO.byLoc[k].img) return true;
+        return false;
+    } catch (e) { return false; }
 }
 
 window.__photoBackdrop = {
     get state() {
-        return { source: _PHOTO.photoImg ? 'photo' : (_PHOTO.plateImg ? 'plate' : 'none'),
-                 loaded: !!_photoCanvas(), remote: _PHOTO.remote,
-                 w: _photoCanvas() ? _photoCanvas().naturalWidth : 0 };
+        const locs = {};
+        for (const k in _PHOTO.byLoc) {
+            const e = _PHOTO.byLoc[k];
+            locs[k] = { loaded: !!e.img, w: e.img ? e.img.naturalWidth : 0,
+                        failed: !!e.failed };
+        }
+        const cur = (typeof getLocationForX === 'function' && typeof player !== 'undefined' && player) ? _photoLocName(getLocationForX(player.x)) : '';
+        return { source: _photoHasReal(cur) ? 'photo' : (_PHOTO.plateImg ? 'plate' : 'none'),
+                 current: cur, locs,
+                 loaded: !!_photoCanvasFor(cur),
+                 remote: PHOTO_URLS[cur] || '',
+                 w: _photoCanvasFor(cur) ? _photoCanvasFor(cur).naturalWidth : 0 };
+    },
+    // Принудительно перекачать фото локации (диагностика/сброс кэша).
+    reload(name) {
+        const e = _PHOTO.byLoc[name];
+        if (!e) return false;
+        try { localStorage.removeItem(_cacheKeyFor(name)); } catch (err) {}
+        e.img = null; e.started = false; e.failed = false;
+        _photoHardReset();
+        _loadLocPhoto(name);
+        return true;
     },
 };
 
