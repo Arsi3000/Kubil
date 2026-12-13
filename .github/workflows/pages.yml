@@ -1,13 +1,11 @@
 # Публикация сайта Kubil через GitHub Actions — без legacy-сборки Jekyll.
-# Запуск: вручную (Actions → Deploy Pages → Run workflow) или по push в main,
-# когда в Settings → Pages источник уже переключён на "GitHub Actions".
+# Запускается на любой push в main и вручную из вкладки Actions.
 name: Deploy Pages
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['index.html', 'assets/**', 'music/**']
 
 permissions:
   contents: read
