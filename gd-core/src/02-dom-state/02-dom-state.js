@@ -213,6 +213,7 @@ const RELICS = [
     { key: 'core',  name: 'ЯДРО',      ico: 'i-star',  color: '#f472b6' },
     { key: 'cell',  name: 'ЯЧЕЙКА',    ico: 'i-bolt',  color: '#4ade80' },
     { key: 'sign',  name: 'СИГНАТУРА', ico: 'i-flag',  color: '#fbbf24' },
+    { key: 'clover', name: 'КЛЕВЕР',    ico: 'i-star',  color: '#34d399' }, // ПЛАН 8 / 8.3: 6 реликвий
 ];
 const BLOCK_LETTERS = { D: 1, J: 2, S: 3, H: 4, F: 5 };
 const BLOCK_LETTER_COLORS = { D:'#60a5fa', J:'#a78bfa', S:'#34d399', H:'#fbbf24', F:'#f472b6' };
@@ -255,7 +256,7 @@ function relicInfo(r) {
 const buffBar = document.getElementById('buff-bar');
 const BUFF_KEYS = RELICS.map(r => r.key);
 let buffFlashUntil = {};
-function newBuffs() { return { chip: 0, key: 0, core: 0, cell: 0, sign: 0 }; }
+function newBuffs() { return { chip: 0, key: 0, core: 0, cell: 0, sign: 0, clover: 0 }; }
 function hasBuff(k) { return (player.activeBuffs && player.activeBuffs[k]) > 0; }
 function useBuff(k) {
     if (!hasBuff(k)) return false;
