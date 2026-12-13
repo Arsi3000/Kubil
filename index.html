@@ -9511,8 +9511,31 @@ function generateLevelObjects(idx) {
 
     // Ковры шипов — редкие, не на старте и не шире 2 битов (перепрыгиваются).
     // Старт сдвинут на 34, чтобы не накладываться на первую полку у 30–32 битов.
+    // ЛЕС (idx 1): ковёр на бите 62 делим на две части с проходом посередине —
+    // альтернатива прыжку через весь ковёр; по лестнице полок можно пройти сверху.
+    const forestCarpetBeat = 62;
+    const forestGapHalf = 0.35; // проход ~0.7 бита
     for (let b = 34; b < pr.beats - 10; b += 26 + Math.floor(rnd() * 8)) {
-        add('spike_carpet', b, { fromBeat: b, toBeat: b + 2 });
+        const hasGap = idx === 1 && Math.abs(b - forestCarpetBeat) < 0.5;
+        if (hasGap) {
+            const gapA = +(b + 1 - forestGapHalf).toFixed(2);
+            const gapB = +(b + 1 + forestGapHalf).toFixed(2);
+            add('spike_carpet', b, { fromBeat: b, toBeat: gapA });
+            add('spike_carpet', gapB, { fromBeat: gapB, toBeat: b + 2 });
+        } else {
+            add('spike_carpet', b, { fromBeat: b, toBeat: b + 2 });
+        }
+    }
+    // Одиночный шип, попавший в проход, убираем — иначе дыра непроходима.
+    if (idx === 1) {
+        const gapA = forestCarpetBeat + 1 - forestGapHalf;
+        const gapB = forestCarpetBeat + 1 + forestGapHalf;
+        for (let i = objs.length - 1; i >= 0; i--) {
+            const o = objs[i];
+            if ((o.type === 'spike' || o.type === 'spike_small') && o.beat > gapA && o.beat < gapB) {
+                objs.splice(i, 1);
+            }
+        }
     }
 
     // Опасная механика в зависимости от сложности.
