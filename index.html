@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Geometry Dash Core — объединённая версия (Music + Modes + Editor)</title>
 <style>
+/* ПЛАН 8 / этап 6: тема HUD окрашивается под локацию. Переменные выставляет
+   showLocationBanner() в 03-fx.js при смене локации; дефолт — ПУСТЫНЯ. */
+:root { --loc-accent: #e8c9a0; --loc-sky: #6b4f2a; --loc-ground: #8a6a3a; --loc-hot: #f59e0b; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { background: #0f1724; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: system-ui, sans-serif; touch-action: none; overflow: hidden; }
 canvas { display: block; background: linear-gradient(#071020, #082034); width: 100vw; height: 100vh; }
@@ -19,8 +22,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
     box-shadow: 0 6px 22px rgba(0,0,0,.5), inset 0 0 18px rgba(34,211,238,.06);
     backdrop-filter: blur(8px); isolation: isolate; }
 #hud-frame::before { content: ''; position: absolute; inset: -1px; border-radius: 16px; z-index: -1;
-    background: linear-gradient(120deg, #22d3ee, #60a5fa, #f472b6, #22d3ee);
-    background-size: 300% 300%; animation: hud-shift 6s ease infinite; opacity: .55; }
+    background: linear-gradient(120deg, var(--loc-accent), var(--loc-sky), var(--loc-hot), var(--loc-accent));
+    background-size: 300% 300%; animation: hud-shift 6s ease infinite; opacity: .7; }
 #hud-frame::after { content: ''; position: absolute; inset: 1px; border-radius: 15px;
     background: rgba(9,16,30,.94); z-index: -1; }
 @keyframes hud-shift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
@@ -41,10 +44,11 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 /* Все элементы строго одинакового размера 40x40 (было 46 → −13%; иконки −15%) */
 .hud-btn, #mode-indicator { width: 40px; height: 40px; min-width: 40px; min-height: 40px; flex: 0 0 40px; }
 .hud-btn { display: flex; align-items: center; justify-content: center; padding: 0;
-    background: rgba(59,130,246,.22); border: 1px solid rgba(96,165,250,.4); border-radius: 11px;
+    background: color-mix(in srgb, var(--loc-accent) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--loc-accent) 45%, transparent); border-radius: 11px;
     color: #e6eef7; cursor: pointer; transition: background .15s, border-color .15s, transform .1s, box-shadow .15s; }
 .hud-btn .ic { width: 18.7px; height: 18.7px; }   /* 22 × 0.85 */
-.hud-btn:hover { background: rgba(96,165,250,.45); border-color: #60a5fa; box-shadow: 0 0 12px rgba(96,165,250,.45); }
+.hud-btn:hover { background: color-mix(in srgb, var(--loc-accent) 45%, transparent); border-color: var(--loc-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--loc-accent) 55%, transparent); }
 .hud-btn:active { transform: scale(.92); }
 .hud-btn:disabled { opacity: .4; cursor: not-allowed; }
 .hud-btn.muted { background: rgba(148,163,184,.16); border-color: rgba(148,163,184,.35); color: #94a3b8; }
@@ -52,7 +56,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 .hud-sep { flex: 0 0 1px; align-self: stretch; margin: 8px 2px;
     background: linear-gradient(180deg, transparent, rgba(96,165,250,.5), transparent); }
 #mode-indicator { display: flex; align-items: center; justify-content: center; position: relative;
-    cursor: default; }
+    cursor: default; color: var(--loc-accent); }
 /* Ромб, в котором пишем вид героя (куб / ракета / корабль) */
 .mode-diamond { width: 33px; height: 33px; display: flex; align-items: center; justify-content: center;
     background: rgba(0,255,255,.1); border: 2px solid currentColor; border-radius: 8px;
@@ -84,7 +88,7 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #start-btn { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 14px 36px; font-size: 20px; font-weight: 700; border: none; border-radius: 12px; background: #60a5fa; color: #04203a; cursor: pointer; box-shadow: 0 4px 20px rgba(96,165,250,.4); }
 #start-btn:active { transform: translateX(-50%) scale(.96); }
 #start-btn:disabled { opacity: .5; cursor: wait; }
-#beat-indicator { position: absolute; top: 50%; right: 24px; width: 22px; height: 22px; border-radius: 50%; background: #60a5fa; transform: translateY(-50%) scale(.6); opacity: .25; transition: transform .06s ease-out, opacity .06s ease-out; pointer-events: none; }
+#beat-indicator { position: absolute; top: 50%; right: 24px; width: 22px; height: 22px; border-radius: 50%; background: var(--loc-accent); transform: translateY(-50%) scale(.6); opacity: .25; transition: transform .06s ease-out, opacity .06s ease-out; pointer-events: none; }
 #beat-indicator.pulse { transform: translateY(-50%) scale(1.5); opacity: 1; }
 #editor { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(9,16,30,.96); border: 1px solid rgba(96,165,250,.35); border-radius: 12px; padding: 20px; color: #e6eef7; display: none; z-index: 100; min-width: 430px; }
 #editor.active { display: block; }
@@ -1721,11 +1725,18 @@ function explode(x, y, color, count = 35) {
     }
 }
 // #19: погодные зоны локаций — частицы в мировых координатах, пул не растёт
+// ПЛАН 8 / этап 7: уникальная погода для каждой из четырёх локаций.
+// Ключи приведены к именам LOCATION_PRESETS (ПУСТЫНЯ/ЛЕС/ЗАВОД/ШКОЛА);
+// прежние имена оставлены алиасами для старых сохранённых карт.
 const WEATHER = {
+    'ПУСТЫНЯ': { kind: 'sand', density: 0.9, speedX: 140, speedY: 20,  alpha: 0.28, fog: 0.15 },
+    'ЛЕС':     { kind: 'rain', density: 1.0, speedX: 40,  speedY: 420, alpha: 0.35, fog: 0 },
+    'ЗАВОД':   { kind: 'fog',  density: 0,   speedX: 0,   speedY: 0,   alpha: 0.18, fog: 0.30 },
+    'ШКОЛА':   { kind: 'snow', density: 0.5, speedX: -20, speedY: 45,  alpha: 0.50, fog: 0 },
+    // legacy-алиасы (до переименования локаций в A2)
     'ПУСТЫЕЯ':       { kind: 'sand', density: 0.9, speedX: 140, speedY: 20,  alpha: 0.28, fog: 0.15 },
-    'ЛЕС':           { kind: 'rain', density: 1.0, speedX: 40,  speedY: 420, alpha: 0.35, fog: 0 },
-    'SCHOOL':        { kind: 'snow', density: 0.5, speedX: -20, speedY: 45,  alpha: 0.5,  fog: 0 },
-    'MILITARY BASE': { kind: 'fog',  density: 0,   speedX: 0,   speedY: 0,   alpha: 0,    fog: 0.3 }
+    'SCHOOL':        { kind: 'snow', density: 0.5, speedX: -20, speedY: 45,  alpha: 0.50, fog: 0 },
+    'MILITARY BASE': { kind: 'fog',  density: 0,   speedX: 0,   speedY: 0,   alpha: 0.18, fog: 0.30 }
 };
 const weatherState = { cfg: null, acc: 0, fog: 0 };
 function weatherForLocation(loc) {
@@ -2551,7 +2562,18 @@ let currentLocationName = null;
 let bannerHideAt = 0; // по времени AudioContext, без setTimeout
 function showLocationBanner(loc) {
     // Блок A: названия карт/локаций на экране убраны полностью.
-    // Оставлено заглушкой, чтобы не искать вызовы по коду. Цвета локаций не трогаем.
+    // ПЛАН 8 / этап 6: вместо баннера — тематическая окраска HUD под локацию.
+    // Все 5 элементов HUD (рамка, пауза/настройки/звук, ромб режима, бит) берут
+    // цвета из CSS-переменных, которые выставляются здесь один раз на смену локации.
+    // Игровая логика/хитбоксы не затрагиваются.
+    const root = document.documentElement;
+    if (loc && root && root.style) {
+        root.style.setProperty('--loc-accent', loc.accent || '#e8c9a0');
+        root.style.setProperty('--loc-sky', loc.skyTop || '#3a2a1a');
+        root.style.setProperty('--loc-ground', loc.groundColor || '#8a6a3a');
+        // «Горячий» цвет для градиента: осветлённый акцент или дефолт.
+        root.style.setProperty('--loc-hot', brighten(loc.accent || '#e8c9a0', 0.45));
+    }
     return;
 }
 function updateCurrentLocation() {
@@ -9337,7 +9359,7 @@ console.log('[Merged] ready: cube/ship/ball + музыка + редактор + 
 
 const GD_PROGRESS_KEY = 'gd_progress';
 const GD_LEVELS = [
-    { id: 'dust',    name: 'ПУСТЫЕЯ',       subtitle: 'разминка · 112 BPM', diff: 'Легко',  loc: 0, bpm: 112, music: 'pustyea-112.mp3' },
+    { id: 'dust',    name: 'ПУСТЫНЯ',       subtitle: 'разминка · 112 BPM', diff: 'Легко',  loc: 0, bpm: 112, music: 'pustyea-112.mp3' },
     { id: 'pochinki',name: 'ЛЕС',           subtitle: 'плотнее · 104 BPM',  diff: 'Средне', loc: 1, bpm: 104, music: 'les-104.mp3' },
     { id: 'military',name: 'ЗАВОД',         subtitle: 'жёстко · 144 BPM',   diff: 'Сложно', loc: 2, bpm: 144, music: 'military-144.mp3' },
     { id: 'school',  name: 'ШКОЛА',         subtitle: 'финал · 124 BPM',    diff: 'Босс',   loc: 3, bpm: 124, music: 'school-124.mp3' },
@@ -9485,6 +9507,10 @@ function loadLevelById(levelId) {
     currentLevelData = getLevelData(idx);
     // ПЛАН 8 / A2: темп уровня — один раз на загрузку карты.
     if (typeof setLevelTempo === 'function') setLevelTempo(currentLevelData.bpm || GD_LEVELS[idx].bpm);
+    // ПЛАН 8 / этап 6: выставить тему HUD под локацию уровня сразу на загрузке,
+    // не дожидаясь первого кадра (иначе цвет рамки/бит-индикатора — дефолтный).
+    if (typeof showLocationBanner === 'function' && currentLevelData.locations && currentLevelData.locations[0])
+        showLocationBanner(currentLevelData.locations[0]);
     ({ objects: level, length: levelLength } = buildLevel(currentLevelData));
     // ПЛАН 4, ШАГ 3: перестраиваем пространственный индекс под новый уровень.
     if (typeof buildXIndex === 'function') buildXIndex();
