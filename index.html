@@ -1557,6 +1557,10 @@ const CONFIG = {
     groundHeight: 100, playerSize: 44,
     worldBlocksHigh: 14,        // 14 блоков ≈ 616 px (вмещает все текущие уровни, y ≤ 300)
     blockUnit: 44,              // размер блока (.unit в редакторе)
+    // Верхний край карты должен быть виден на iPhone 12 в горизонтали.
+    // fitScale — коэффициент вписывания мира в видимую высоту; применяется
+    // только в рендере, физика/коллизии остаются в мировых координатах.
+    fitScale: 1,
     // ПЛАН 7 / 4в: сборка объектов от правого фронта. Хитбоксы НЕ зависят от k.
     buildMargin: 40,            // фронт на w - margin
     buildSpan: 130,             // px от фронта до готового объекта (~113 px запаса до игрока)
@@ -6126,6 +6130,10 @@ function render() {
     // создаётся позже загрузки модуля. Ставим один раз лениво.
     if (typeof installGlowOverride === 'function' && !ctx.__glowHooked) installGlowOverride(ctx);
     const w = window.innerWidth, h = window.innerHeight;
+    // ПЛАН: fitScale uniformly zooms the complete game canvas for short viewports.
+    // Keep the transform around the full frame so world, background and camera agree.
+    const fit = Math.max(0.35, Math.min(1, Number(CONFIG.fitScale) || 1,
+        (h - CONFIG.groundHeight) / (CONFIG.worldBlocksHigh * CONFIG.blockUnit)));
     // ПЛАН 7 / этап 3: включаем послойную отрисовку. Весь код ниже работает
     // с офскрин-слоем world; на экран он попадёт одним проходом в конце.
     const layered = _layers.enabled === true && w > 0 && h > 0;
@@ -6139,6 +6147,11 @@ function render() {
     const camY = (isRunning || paused) ? cameraY : 0;
     ctx.clearRect(0, 0, w, h);
     ctx.save();
+    if (fit < 0.999) {
+        // Uniform zoom-out, anchored at the ground; physics remains in world units.
+        ctx.translate(0, h * (1 - fit));
+        ctx.scale(fit, fit);
+    }
     // K5: тряска камеры (можно выключить в настройках)
     if (screenShake > 0 && cameraShakeEnabled) {
         ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
@@ -6929,7 +6942,7 @@ function render() {
         }
     }
 
-    ctx.restore();
+    ctx.restore(); // restore render zoom/shake
     if (layered) {
         // Возвращаем основной контекст и компонуем слой одним проходом.
         // Если bloom включён — он рисуется прямо поверх world до композита.
@@ -10608,10 +10621,10 @@ function levelRng(seed) {
 
 // Профиль сложности: длина, шаг шипов, плотность полок, сколько опасных объектов.
 function levelProfile(idx) {
-    if (idx === 0) return { beats: 150, spikeGap: 5.5, platEvery: 2.6, hazards: 0.55, highChance: 0.35, seed: 1301 };
-    if (idx === 1) return { beats: 160, spikeGap: 4.2, platEvery: 2.1, hazards: 0.75, highChance: 0.5,  seed: 2207 };
-    if (idx === 2) return { beats: 175, spikeGap: 3.3, platEvery: 1.8, hazards: 0.95, highChance: 0.6,  seed: 3313 };
-    return            { beats: 185, spikeGap: 3.0, platEvery: 1.7, hazards: 1.05, highChance: 0.65, seed: 4429 }; // ШКОЛА
+    if (idx === 0) return { beats: 150, spikeGap: 5.5, platEvery: 1.285, hazards: 0.55, highChance: 0.35, seed: 1301 };
+    if (idx === 1) return { beats: 160, spikeGap: 4.2, platEvery: 1.5, hazards: 0.75, highChance: 0.5,  seed: 2207 };
+    if (idx === 2) return { beats: 175, spikeGap: 3.3, platEvery: 1.28, hazards: 0.95, highChance: 0.6,  seed: 3313 };
+    return            { beats: 185, spikeGap: 3.0, platEvery: 1.2, hazards: 1.05, highChance: 0.65, seed: 4429 }; // ШКОЛА
 }
 
 function generateLevelObjects(idx) {
@@ -10627,7 +10640,12 @@ function generateLevelObjects(idx) {
         if (rnd() < pr.highChance) h = 7 + Math.floor(rnd() * 4); // 7..10 верхний ярус
         if (Math.abs(h - lastH) > 2) h = lastH + (h > lastH ? 2 : -2);
         h = Math.max(1, Math.min(10, h));
-        add('platform', beat, { v: h, w: rnd() < 0.6 ? 3 : 2 });
+        const width = rnd() < 0.6 ? 3 : 2;
+        add('platform', beat, { v: h, w: width });
+        // Верхняя полоса остаётся преимущественно чистой; отдельный шип
+        // ставим у края полки, чтобы это была проверяемая, но не блокирующая трасса.
+        if (width >= 3 && rnd() < 0.18)
+            add('spike', beat + width - 0.65, { v: h + 0.5 });
         lastH = h;
         beat += pr.platEvery + rnd() * 0.7;
     }
@@ -11356,6 +11374,8 @@ class RouteBot {
         // получали одинаковый бонус, и луч держал СЛУЧАЙНЫЕ из них. Из-за этого
         // пропадала нужная высота прыжка (смерть на spike@3.0 при y=43.8 из 44).
         sc += w.corridor * Math.min(s.y / (cfg.blockUnit * 3), 1);
+        // Небольшой бонус за устойчивый верхний маршрут, не пересиливающий выживание.
+        if (s.grounded) sc += 0.025 * Math.min(s.y / (cfg.blockUnit * 8), 1);
         if (s.y < 5) sc += w.floor;
         sc += acts.length * w.taps;
         return sc;
