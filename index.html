@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1724">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Geometry Dash Core — объединённая версия (Music + Modes + Editor)</title>
 <style>
 /* ПЛАН 8 / этап 6: тема HUD окрашивается под локацию. Переменные выставляет
@@ -461,19 +463,22 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 
   /* ==== ПЛАН 9 / ЧАСТЬ 1 — детский редактор (#editor3) ==== */
   #editor3 { position: fixed; inset: 0; display: none; z-index: 200; background: #0d111a;
-             grid-template-rows: 44px 1fr 72px auto; touch-action: none; }
+             grid-template-rows: minmax(0,1fr) auto auto; touch-action: none; user-select:none; -webkit-user-select:none; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #editor3.active { display: grid; }
-  #e3-ruler { position: relative; overflow: hidden; background: #131b29;
-              border-bottom: 1px solid rgba(96,165,250,.25); }
-  #e3-ruler-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #e3-ruler-flag { position: absolute; top: 6px; width: 16px; height: 16px; border-radius: 50%; display: none; }
-  #e3-ruler-flag.e3-flag-bad { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
-  #e3-ruler-cursor { position: absolute; top: 0; width: 2px; height: 100%; background: #5cd6ff; display: none; }
+  #e3-nav { position:absolute; inset:0; pointer-events:none; z-index:2; }
+  #e3-nav button { position:absolute; pointer-events:auto; touch-action:none; border:0; border-radius:14px; background:#1c2433bb; color:#e6eef7; font: bold 26px system-ui; }
+  #e3-nav [data-dir=left], #e3-nav [data-dir=right] { width:44px; height:96px; top:50%; transform:translateY(-50%); }
+  #e3-nav [data-dir=left] { left:0; } #e3-nav [data-dir=right] { right:0; }
+  #e3-nav [data-dir=up], #e3-nav [data-dir=down] { width:96px; height:44px; left:50%; transform:translateX(-50%); }
+  #e3-nav [data-dir=up] { top:0; } #e3-nav [data-dir=down] { bottom:0; }
+  #e3-home { width:56px; height:48px; border-radius:12px; color:#e6eef7; background:#1c2433; border:1px solid #48566f; font-size:26px; }
+  #e3-paint-badge { width:20px; height:20px; border-radius:50%; border:2px solid white; }
+  .e3-tip { left:10px; top:10px; transform:none; }
   #e3-field-wrap { position: relative; overflow: hidden; touch-action: none; }
   #e3-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   #e3-bubbles, #e3-tutorial, #e3-death { position: absolute; inset: 0; pointer-events: none; }
-  #e3-dock { display: flex; gap: 6px; align-items: center; padding: 6px; }
-  #e3-undo { position: relative; flex: 0 0 64px; width: 64px; height: 56px; border-radius: 14px;
+  #e3-dock { display: flex; gap: 5px; align-items: center; padding: 4px; }
+  #e3-undo { position: relative; flex: 0 0 56px; width: 56px; height: 48px; border-radius: 14px;
              background: #1c2433; color: #e6eef7; border: 1.5px solid #48566f; font: inherit; }
   #e3-undo .e3-ico { font-size: 30px; line-height: 1; }
   #e3-undo:disabled { opacity: .45; }
@@ -481,24 +486,24 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
              padding: 0 3px; border-radius: 8px; background: #5cd6ff; color: #04202c;
              font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; }
   #e3-undo .e3-badge:empty { display: none; }
-  #e3-play { flex: 1; height: 60px; border-radius: 18px; background: #5cd6ff; color: #04202c;
+  #e3-play { flex: 1; height: 52px; border-radius: 18px; background: #5cd6ff; color: #04202c;
              font-weight: 800; font-size: 21px; letter-spacing: 2px; border: none; font-family: inherit;
              display: flex; align-items: center; justify-content: center; gap: 10px; }
   #e3-play:active { filter: brightness(1.1); }
   #e3-play .e3-play-ico { font-size: 24px; }
-  #e3-cards { display: grid; grid-template-columns: repeat(4, 88px); gap: 6px; padding: 0 6px 6px;
+  #e3-cards { display: grid; grid-template-columns: repeat(4, minmax(0,76px)); gap: 6px; padding: 0 6px 6px;
               justify-content: center; }
-  .e3-card { width: 88px; height: 76px; border-radius: 16px; background: #1c2433;
+  .e3-card { touch-action: manipulation; -webkit-touch-callout:none; width: 100%; height: 66px; border-radius: 16px; background: #1c2433;
              border: 1.5px solid #48566f; position: relative; font-family: inherit; cursor: pointer; }
   .e3-card.on { border: 3px solid #fff; box-shadow: 0 0 0 2px #78ffc8 inset; }
   .e3-card.erase { background: #d64a4a; border-color: #fff; }
   .e3-card canvas { width: 44px; height: 44px; margin: 4px auto 0; display: block; }
   .e3-card .lab { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center;
-                  font-size: 13px; color: #b0c0d8; }
-  #e3-sheet { position: absolute; inset: 0; z-index: 205; background: #0d111a; color: #e6eef7;
+                  font-size: 12px; color: #b0c0d8; }
+  #e3-sheet { position: absolute; inset: 0; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; z-index: 205; background: #0d111a; color: #e6eef7;
               padding: 20px; font-family: inherit; }
   #e3-sheet[hidden] { display: none; }
-  .e3-sheet-close { padding: 10px 18px; border-radius: 12px; background: #5cd6ff; color: #04202c;
+  .e3-sheet-close { position:sticky; top:0; z-index:1; padding: 10px 18px; border-radius: 12px; background: #5cd6ff; color: #04202c;
                     border: none; font: inherit; font-weight: 700; }
   .e3-sheet-title { margin-top: 20px; font-size: 24px; font-weight: 800; }
   .e3-sheet-note { margin-top: 10px; color: #9fb3cc; font-size: 14px; }
@@ -510,7 +515,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   .e3-bubble:active { transform: scale(.94); }
   /* Этап 3: пузырь обучения и пульсация подсказки */
   #e3-tutorial { position: absolute; inset: 0; pointer-events: none; z-index: 206; }
-  .e3-tip { position: absolute; left: 50%; top: 16px; transform: translateX(-50%);
+  .e3-tip { position: absolute; left: 10px; top: 10px; transform: none;
             background: #5cd6ff; color: #04202c; padding: 12px 20px; border-radius: 16px;
             font-weight: 800; font-size: 18px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
   .e3-pulse { animation: e3Pulse 1s ease-in-out infinite; }
@@ -523,17 +528,17 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   #e3-death .e3-mark { position: absolute; width: 26px; height: 26px; border-radius: 50%;
              background: #ef4444; box-shadow: 0 0 16px #ef4444; transform: translate(-50%,-50%); }
   #e3-death .e3-row { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
-             display: flex; gap: 12px; }
-  #e3-death .e3-btn { width: 140px; height: 64px; border-radius: 16px; border: none;
-             font: inherit; font-weight: 800; font-size: 18px; cursor: pointer;
+             display: flex; gap: 8px; width: min(96%, 440px); justify-content:center; }
+  #e3-death .e3-btn { flex: 1 1 0; min-width: 44px; height: 48px; border-radius: 16px; border: none;
+             font: inherit; font-weight: 800; font-size: 16px; cursor: pointer;
              background: #5cd6ff; color: #04202c; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
   #e3-death .e3-btn.alt { background: #1c2433; color: #e6eef7; border: 2px solid #5cd6ff; }
   #e3-death .e3-btn:active { transform: scale(.96); }
   /* Этап 5: шторка «Всё» — 4 группы по 3 плитки */
   #e3-sheet .e3-group { margin-top: 14px; }
   #e3-sheet .e3-gtitle { font-size: 18px; font-weight: 800; color: #5cd6ff; margin-bottom: 8px; }
-  #e3-sheet .e3-tiles { display: grid; grid-template-columns: repeat(4, 84px); gap: 8px; justify-content: start; }
-  #e3-sheet .e3-tile { width: 84px; height: 84px; border-radius: 14px; background: #1c2433;
+  #e3-sheet .e3-tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(72px,1fr)); gap: 8px; justify-content: start; }
+  #e3-sheet .e3-tile { width: 100%; height: 76px; border-radius: 14px; background: #1c2433;
              border: 1.5px solid #48566f; color: #e6eef7; font: inherit; font-size: 13px;
              cursor: pointer; display: flex; flex-direction: column; align-items: center;
              justify-content: center; gap: 4px; }
@@ -541,7 +546,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   #e3-sheet .e3-tile.on { border: 3px solid #78ffc8; }
   #e3-sheet .e3-swatch { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; }
   #e3-sheet .e3-tile .e3-emoji { font-size: 32px; line-height: 1; }
-  @media (max-width: 360px) { #e3-sheet .e3-tiles { grid-template-columns: repeat(3, 84px); } }
+  @media (min-width:700px) and (orientation:landscape) { #e3-cards { grid-template-columns:repeat(8,minmax(0,76px)); } }
   /* Этап 6: «Мастер» — долгое нажатие на пустом месте → шестерёнка */
   #e3-gear { position:absolute; right:12px; top:12px; width:56px; height:56px; z-index:210;
              border-radius:50%; background:#2c3a52; border:2px solid #5cd6ff; color:#e6eef7;
@@ -790,13 +795,12 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
 </div>
 <!-- ==== ПЛАН 9 / ЧАСТЬ 1 — детский редактор (#editor3) ==== -->
 <div id="editor3">
-    <div id="e3-ruler">
-        <canvas id="e3-ruler-canvas"></canvas>
-        <div id="e3-ruler-flag" class="e3-flag-bad"></div>
-        <div id="e3-ruler-cursor"></div>
-    </div>
     <div id="e3-field-wrap">
         <canvas id="e3-canvas"></canvas>
+        <div id="e3-nav">
+          <button data-dir="left" aria-label="Влево">‹</button><button data-dir="right" aria-label="Вправо">›</button>
+          <button data-dir="up" aria-label="Вверх">⌃</button><button data-dir="down" aria-label="Вниз">⌄</button>
+        </div>
         <div id="e3-bubbles"></div>
         <div id="e3-tutorial"></div>
         <div id="e3-death"></div>
@@ -804,6 +808,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
         <div id="e3-master" style="display:none"></div>
     </div>
     <div id="e3-dock">
+        <button id="e3-home" aria-label="Домой">⌂</button>
         <button id="e3-undo" aria-label="Отменить"><span class="e3-ico">↩</span></button>
         <button id="e3-play" aria-label="Играю"><span class="e3-play-ico">▶</span><span>ИГРАЮ</span></button>
     </div>
@@ -820,7 +825,7 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
     </div>
     <span id="level-progress-text">0%</span>
 </div>
-<div id="e2-test-banner">▶ ТЕСТ УРОВНЯ — нажми R или умри, чтобы вернуться</div>
+<div id="e2-test-banner">▶ ТЕСТ УРОВНЯ <button id="e2-test-exit">Вернуться</button></div>
 <div id="buff-bar"></div>
 <div id="cp-flash"><svg class="ic sm"><use href="#i-check"/></svg> ЧЕКПОИНТ</div>
 <!-- K2: обучение — подсказка после 2 смертей в начале уровня -->
@@ -9483,6 +9488,24 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
+// Добровольный выход из теста не открывает экран смерти.
+document.getElementById('e2-test-exit')?.addEventListener('click', () => {
+    if (!testingFromEditor) return;
+    const kid = typeof e3FromKidTest !== 'undefined' && e3FromKidTest;
+    if (kid) {
+        e3FromKidTest = false;
+        testingFromEditor = false;
+        document.getElementById('e2-test-banner')?.classList.remove('show');
+        if (isRunning) { music.stop(); isRunning = false; }
+        paused = false;
+        respawnAt = 0;
+        hideE3Death();
+        openEditor3(editor2State.camX);
+        return;
+    }
+    returnToEditor2();
+});
+
 // ============================================================================
 // ПЛАН 9 / ЧАСТЬ 1 — ДЕТСКИЙ РЕДАКТОР (#editor3)
 // Этап 1: каркас — экран, 8 карточек, призрак, тап/протяжка, Undo, «Играю».
@@ -9493,7 +9516,7 @@ window.addEventListener('keydown', (e) => {
 
 const E3_UNIT = 44;                 // 1 блок (совпадает с E2_UNIT)
 const E3_GHOST_OFFSET = 44;         // призрак выше пальца
-const E3_CARD_CELL = 52;            // размер иконки в карточке
+const E3_CARD_CELL = 44;            // размер иконки в карточке
 // Этап 5: штампы — данные, не картинки ([beat, y в блоках])
 const E3_STAMPS = {
   stair:  { name:'Лестница', items:[[0,1],[1,2],[2,3],[3,4]] },
@@ -9519,7 +9542,7 @@ const E3_CARDS = [
   { id: 'more',     lab: 'Всё',     more: true },
 ];
 
-let e3Cam = { x: 0, zoom: 0.6 };
+let e3Cam = { x: 0, y: 0, zoom: 1 };
 let e3Saved = null;                 //以前 камера editor2 (возвращаем при выходе)
 let e3Hand = null;
 let e3Stroke = null;
@@ -9536,6 +9559,7 @@ let e3DeathInfo = null;             // этап 4: { beat, failBeat }
 let e3ShowGhost = null;             // этап 4: покадровый призрак «Покажи как»
 let e3ShowRing = null;              // этап 4: зелёный кружок трудного места
 let e3Color = null;                 // этап 5: цвет для следующего объекта
+let e3Nav = null;
 let e3HoldTimer = null;             // этап 6: удержание 3 с → шестерёнка
 let e3HoldPoint = null;
 let e3HoldFired = false;
@@ -9589,7 +9613,7 @@ function openEditor3(camXFromOld) {
     zoom: (typeof editor2State !== 'undefined' ? editor2State.zoom : 1),
     gridSnap: (typeof editor2State !== 'undefined' ? editor2State.gridSnap : 0.25),
   };
-  e3Cam = { x: (camXFromOld != null ? camXFromOld : e3Saved.x), zoom: 0.6 };
+  e3Cam = { x: (camXFromOld != null ? camXFromOld : e3Saved.x), y: 0, zoom: 1 };
   // e2WorldFromClient / e2Snap читают editor2State — синхронизируем его с
   // новой камерой, пока открыт детский редактор. При выходе вернём старое.
   if (typeof editor2State !== 'undefined') {
@@ -9605,6 +9629,8 @@ function openEditor3(camXFromOld) {
   e3AttachInput();
   e3Resize();
   root.classList.add('active');
+  const progress = document.getElementById('level-progress'); if (progress) progress.style.visibility = 'hidden';
+  e3Resize();
   e3UpdateUndoBadge();
   // Этап 5: тихая музыка в редакторе (громкость не влияет на бит-часы)
   if (typeof music !== 'undefined' && typeof music.setVolume === 'function') music.setVolume(0.3);
@@ -9617,6 +9643,8 @@ function closeEditor3(silent) {
   const root = e3Root();
   if (!root) return;
   root.classList.remove('active');
+  const progress = document.getElementById('level-progress'); if (progress) progress.style.visibility = '';
+  e3HoldCancel(); e3NavStop();
   // Этап 5: вернуть громкость; e3FromKidTest уже закрыл звук через music.stop().
   if (typeof music !== 'undefined' && typeof music.setVolume === 'function') music.setVolume(1.0);
   e3Stroke = null; e3Ghost = null; e3Pinch = null;
@@ -9704,10 +9732,17 @@ function e3OpenSheet() {
   if (gen) gen.addEventListener('click', e3Gen);
 }
 // Этап 5: краска — следующему объекту или выделенному
+function e3ShowPaintBadge() {
+  let b = document.getElementById('e3-paint-badge');
+  if (!b) { b = document.createElement('span'); b.id = 'e3-paint-badge'; document.getElementById('e3-dock').appendChild(b); }
+  b.style.background = e3Color || 'transparent'; b.setAttribute('aria-label','Цвет');
+}
 function e3Paint(color) {
   e3Color = color;
   e3Sfx('place'); e3Say('Краска!');
   const sheet = document.getElementById('e3-sheet');
+  if (sheet) sheet.hidden = true;
+  e3ShowPaintBadge();
   sheet?.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === color));
   const idx = (typeof editor2State !== 'undefined') ? editor2State.selectedIdx : -1;
   if (idx >= 0 && currentLevelData && currentLevelData.objects && currentLevelData.objects[idx]) {
@@ -9747,8 +9782,10 @@ function e3SetWorld(name) {
   if (!currentLevelData) return;
   if (!currentLevelData.locations) currentLevelData.locations = [{}];
   const lv = (typeof GD_LEVELS !== 'undefined') ? GD_LEVELS.find((l) => l.name === name) : null;
-  currentLevelData.locations[0].name = name;
-  if (lv && lv.bpm && typeof music !== 'undefined' && typeof music.setBPM === 'function') {
+  const preset = LOCATION_PRESETS.find(l => l.name === name);
+  if (!preset) return;
+  Object.assign(currentLevelData.locations[0], preset);
+  if ((!currentLevelData.objects || !currentLevelData.objects.length) && lv && lv.bpm && typeof music !== 'undefined' && typeof music.setBPM === 'function') {
     music.setBPM(lv.bpm);
     CONFIG.BPM = lv.bpm; CONFIG.beatTime = 60 / lv.bpm;
     CONFIG.speed = CONFIG.pixelsPerBeat * lv.bpm / 60;   // A2: пересчёт, не хардкод
@@ -9807,10 +9844,6 @@ function e3OpenMaster() {
       + '<button id="e3-m-old">Старый редактор</button>'
       + '<button id="e3-m-snap">Сетка ' + (snap.gridSnap !== undefined ? snap.gridSnap : '—') + '</button>'
       + '<button id="e3-m-free">Свободно</button>'
-      + '<button id="e3-m-loc">Локации</button>'
-      + '<button id="e3-m-copy">Копировать</button>'
-      + '<button id="e3-m-paste">Вставить</button>'
-      + '<button id="e3-m-prop">Свойства</button>'
       + '<button id="e3-m-report">Отчёт бота</button>'
       + '<button id="e3-m-clear">Стереть всё</button>'
       + '<button id="e3-m-undo">Отменить</button>'
@@ -9821,7 +9854,8 @@ function e3OpenMaster() {
   bindM('e3-m-snap', () => {
     const steps = [0.25, 0.5, 1], cur = editor2State.gridSnap;
     editor2State.gridSnap = steps[(steps.indexOf(cur) + 1) % steps.length];
-    e3Say('Сетка ' + editor2State.gridSnap);
+    document.getElementById('e3-m-snap').textContent = 'Сетка ' + editor2State.gridSnap;
+    editor2State.snapEnabled = true; e3Say('Сетка ' + editor2State.gridSnap);
   });
   bindM('e3-m-free', () => { editor2State.snapEnabled = false; e3Say('Свободно'); });
   bindM('e3-m-loc', () => {
@@ -9842,7 +9876,9 @@ function e3OpenMaster() {
       + '<tr><td>Ходов</td><td>' + ((p.actions || []).length) + '</td></tr>'
       + '<tr><td>Медиана, мс</td><td>' + (p.solveMedianMs === undefined ? '—' : p.solveMedianMs) + '</td></tr></table>';
   });
+  let clearArmed = false;
   bindM('e3-m-clear', () => {
+    if (!clearArmed) { clearArmed = true; document.getElementById('e3-m-clear').textContent = 'Подтверди очистку'; return; }
     if (!currentLevelData || !Array.isArray(currentLevelData.objects)) return;
     const prev = JSON.parse(JSON.stringify(currentLevelData.objects));
     if (typeof e2PushUndo === 'function') e2PushUndo({ action: 'generate', obj: { objects: prev }, generated: { objects: [] }, index: 0 });
@@ -9876,9 +9912,14 @@ function e3AttachInput() {
   window.addEventListener('resize', e3Resize);
   window.addEventListener('orientationchange', e3Resize);
 }
+function e3FieldRect() { return e3Canvas().getBoundingClientRect(); }
+function e3WorldFromClient(cx, cy) {
+  const r = e3FieldRect();
+  return { wx: e3Cam.x + (cx-r.left)/e3Cam.zoom, wy: (r.bottom-CONFIG.groundHeight-cy)/e3Cam.zoom + e3Cam.y };
+}
 function e3SnapPoint(cx, cy) {
   if (typeof e2WorldFromClient !== 'function' || typeof e2Snap !== 'function') return null;
-  const p = e2WorldFromClient(cx, cy);
+  const p = e3WorldFromClient(cx, cy);
   return e2Snap(p.wx, p.wy);
 }
 function e3OnDown(ev) {
@@ -9898,7 +9939,7 @@ function e3OnDown(ev) {
     // Этап 2: попал в объект и рука не ластик — кандидат на перенос/кружки.
     let hit = -1;
     try {
-      const p = e2WorldFromClient(ev.clientX, ev.clientY);
+      const p = e3WorldFromClient(ev.clientX, ev.clientY);
       hit = findHit(p.wx, p.wy, E2_UNIT || E3_UNIT);
     } catch (e) { hit = -1; }
     if (hit >= 0) {
@@ -9911,7 +9952,7 @@ function e3OnDown(ev) {
     e3TapCandidate = null;
     // Этап 6: долгое нажатие на пустом месте — шестерёнка «Мастер».
     e3HoldStart(ev);
-    if (e3Hand && (e3Hand.item || !e3Hand.more)) { e3Place(q); e3Stroke = { last: q }; }
+    if (e3Hand && (e3Hand.item || !e3Hand.more)) e3Stroke = { last: q, start: q, pending: true };
   }
   e3UpdateUndoBadge();
 }
@@ -9932,11 +9973,14 @@ function e3OnMove(ev) {
   if (!e3Stroke || !e3Ghost) return;
   const q = e3Ghost;
   if (q.beat === e3Stroke.last.beat && q.y === e3Stroke.last.y) return; // шаг сетки
+  if (e3Stroke.pending) { e3Place(e3Stroke.start); e3Stroke.pending = false; }
   e3Stroke.last = q;
   if (e3Stroke.erase) e3EraseAt(q); else e3Place(q);
   e3UpdateUndoBadge();
 }
 function e3OnUp(ev) {
+  if (!e3Pointers.has(ev.pointerId)) return;
+  if (e3Pointers.size === 1 && e3Stroke?.pending && !e3HoldFired && ev.type !== 'pointercancel') e3Place(e3Stroke.start);
   e3HoldCancel();
   e3Pointers.delete(ev.pointerId);
   if (e3Pointers.size < 2) e3Pinch = null;
@@ -9959,17 +10003,48 @@ function e3StartPinch() {
   const pts = [...e3Pointers.values()];
   if (pts.length < 2) return;
   const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-  e3Pinch = { d0: d, zoom0: e3Cam.zoom, camX0: e3Cam.x, cx0: (pts[0].x + pts[1].x) / 2 };
+  const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+  e3Pinch = { d0: d, zoom0: e3Cam.zoom, anchor: e3WorldFromClient(cx, cy) };
 }
 function e3PinchMove() {
   const pts = [...e3Pointers.values()];
   if (pts.length < 2 || !e3Pinch) return;
   const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
   const cx = (pts[0].x + pts[1].x) / 2;
-  e3Cam.zoom = Math.max(0.35, Math.min(2, e3Pinch.zoom0 * d / e3Pinch.d0));
-  e3Cam.x = Math.max(0, e3Pinch.camX0 - (cx - e3Pinch.cx0) / (CONFIG.pixelsPerBeat * e3Cam.zoom) * CONFIG.pixelsPerBeat);
+  e3Cam.zoom = Math.max(0.75, Math.min(2, e3Pinch.zoom0 * d / e3Pinch.d0));
+  const cy = (pts[0].y + pts[1].y) / 2, r = e3FieldRect();
+  e3Cam.x = e3Pinch.anchor.wx - (cx-r.left)/e3Cam.zoom;
+  e3Cam.y = e3Pinch.anchor.wy - (r.bottom-CONFIG.groundHeight-cy)/e3Cam.zoom;
+  e3ClampCam();
   e3SyncCam();
 }
+function e3MaxCamX() { return Math.max(0, (currentLevelData.objects || []).reduce((m,o) => Math.max(m,(o.beat || 0)*CONFIG.pixelsPerBeat),0) + 8*CONFIG.pixelsPerBeat); }
+function e3MaxCamY() { return 12*E3_UNIT; }
+function e3ClampCam() { e3Cam.x = Math.max(0,Math.min(e3MaxCamX(),e3Cam.x)); e3Cam.y = Math.max(0,Math.min(e3MaxCamY(),e3Cam.y)); }
+function e3NavStop() { if (e3Nav) cancelAnimationFrame(e3Nav.raf); e3Nav = null; }
+function e3NavStart(dir) {
+  e3NavStop();
+  const nav = { dir, t: performance.now(), raf: 0 }; e3Nav = nav;
+  function tick(t) {
+    if (e3Nav !== nav || !e3Open()) return;
+    const dt = Math.max(0,Math.min(0.1,(t-nav.t)/1000)); nav.t = t;
+    const step = (dir === 'left' || dir === 'right' ? 700 : 480)*dt/e3Cam.zoom;
+    if (dir === 'left') e3Cam.x -= step;
+    if (dir === 'right') e3Cam.x += step;
+    if (dir === 'up') e3Cam.y += step;
+    if (dir === 'down') e3Cam.y -= step;
+    e3ClampCam(); e3SyncCam(); nav.raf = requestAnimationFrame(tick);
+  }
+  nav.raf = requestAnimationFrame(tick);
+}
+(function bindE3Nav() {
+  document.querySelectorAll('#e3-nav button').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); e3NavStart(b.dataset.dir); });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev => b.addEventListener(ev,e3NavStop));
+  });
+  window.addEventListener('blur', e3NavStop);
+  document.getElementById('e3-home')?.addEventListener('click', () => { closeEditor3(); });
+})();
 function e3SyncCam() {
   if (typeof editor2State !== 'undefined') {
     editor2State.camX = e3Cam.x;
@@ -10022,7 +10097,7 @@ function e3Draw() {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const groundY = h - CONFIG.groundHeight;
+  const groundY = h - CONFIG.groundHeight + e3Cam.y * e3Cam.zoom;
   let loc = null;
   try { loc = (currentLevelData.locations && currentLevelData.locations[0]) || null; } catch (e) {}
   const top = (loc && loc.skyTop) || '#15233c';
@@ -10031,7 +10106,7 @@ function e3Draw() {
   grad.addColorStop(0, top); grad.addColorStop(1, bottom);
   g.fillStyle = grad; g.fillRect(0, 0, w, groundY);
   g.fillStyle = (loc && loc.groundColor) || '#25324a';
-  g.fillRect(0, groundY, w, CONFIG.groundHeight);
+  g.fillRect(0, groundY, w, Math.max(0,h-groundY));
   g.strokeStyle = (loc && loc.accent) || '#60a5fa';
   g.lineWidth = 2; g.beginPath(); g.moveTo(0, groundY); g.lineTo(w, groundY); g.stroke();
 
@@ -10109,12 +10184,7 @@ function e3Draw() {
     }
   }
 
-  // камера едет у края
-  if (e3LastPoint && !e3Pinch) {
-    if (e3LastPoint.x > w - 60) e3Cam.x += 6;
-    else if (e3LastPoint.x < 60) e3Cam.x = Math.max(0, e3Cam.x - 6);
-    e3SyncCam();
-  }
+
 }
 
 // --- Undo / «Играю» ---------------------------------------------------------
@@ -10155,15 +10225,17 @@ function e3ShowDeath(beat) {
   const wrap = d.querySelector('#e3-field-wrap') || d.parentElement;
   const rect = wrap ? wrap.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
   const sx = ((e3DeathInfo.beat * CONFIG.pixelsPerBeat - e3Cam.x) * e3Cam.zoom);
-  const sy = rect.height - CONFIG.groundHeight - 2 * E3_UNIT * e3Cam.zoom;
+  const sy = rect.height - CONFIG.groundHeight + e3Cam.y * e3Cam.zoom - 2 * E3_UNIT * e3Cam.zoom;
   const markX = Math.max(20, Math.min(rect.width - 20, sx));
   d.innerHTML = '<div class="e3-dim"></div>' +
     '<div class="e3-mark" style="left:' + markX + 'px;top:' + Math.max(20, sy) + 'px"></div>' +
     '<div class="e3-row">' +
       '<button class="e3-btn" id="e3-death-retry">↻ Ещё раз</button>' +
       '<button class="e3-btn alt" id="e3-death-show">👀 Покажи как</button>' +
+      '<button class="e3-btn alt" id="e3-death-home">⌂</button>' +
     '</div>';
   d.classList.add('show');
+  document.getElementById('e3-death-home')?.addEventListener('click', () => { hideE3Death(); closeEditor3(); });
   const retry = document.getElementById('e3-death-retry');
   const show = document.getElementById('e3-death-show');
   if (retry) retry.addEventListener('click', () => { e3Sfx('play'); e3Play(); });
@@ -10182,18 +10254,7 @@ function e3ShowHow() {
                   end: e3DeathInfo.failBeat + 4, t0: e3Cam.x, i: 0 };
   const d = document.getElementById('e3-death');
   if (d) d.classList.remove('show');
-  // «Подвинуть» — та же кнопка после показа (без опасного текста для ребёнка).
-  const wrap = document.getElementById('e3-field-wrap');
-  let btn = document.getElementById('e3-move-it');
-  if (!btn && wrap) {
-    btn = document.createElement('button');
-    btn.id = 'e3-move-it'; btn.className = 'e3-btn alt';
-    btn.style.cssText = 'position:absolute;right:10px;top:10px;width:140px;height:64px;z-index:208';
-    btn.textContent = '➜ Подвинуть';
-    btn.addEventListener('click', e3MoveIt);
-    wrap.appendChild(btn);
-  }
-  if (btn) btn.style.display = 'block';
+  // Показ не перекрывает поле.
   e3Say('Смотри!');
 }
 function e3MoveIt() {
