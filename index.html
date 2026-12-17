@@ -11075,12 +11075,19 @@ function generateLevelObjects(idx) {
     for (let b = 34; b < pr.beats - 10; b += 26 + Math.floor(rnd() * 8)) {
         const hasGap = idx === 1 && Math.abs(b - forestCarpetBeat) < 0.5;
         if (hasGap) {
+            // ЛЕС: обе части прохода тоже сужаем до 0.65 бита (после stretch
+            // 0.88 < прыжка 1.39), иначе вторая часть шириной 2 бита становится
+            // непреодолимым «бревном» на бите ~86 после stretch.
+            const w = idx === 1 ? 0.65 : 1;
             const gapA = +(b + 1 - forestGapHalf).toFixed(2);
             const gapB = +(b + 1 + forestGapHalf).toFixed(2);
-            add('spike_carpet', b, { fromBeat: b, toBeat: gapA });
-            add('spike_carpet', gapB, { fromBeat: gapB, toBeat: b + 2 });
+            add('spike_carpet', b, { fromBeat: b, toBeat: +(b + w).toFixed(2) });
+            add('spike_carpet', gapB, { fromBeat: gapB, toBeat: +(gapB + w).toFixed(2) });
         } else {
-            add('spike_carpet', b, { fromBeat: b, toBeat: b + 2 });
+            // ЛЕС: stretch ×1.35 превращал 2 бита в 2.7 — длиннее прыжка (1.39 бита).
+            // Сужаем до 0.65 бита (после stretch 0.88 < 1.39) с запасом на приземление.
+            const width = idx === 1 ? 0.65 : 2;
+            add('spike_carpet', b, { fromBeat: b, toBeat: b + width });
         }
     }
     // Переносим шипы из прохода, не удаляя их с карты.
@@ -11148,6 +11155,30 @@ function generateLevelObjects(idx) {
             if (o.type !== 'spike_small') continue;
             if (Math.abs(o.beat - 20.17) < 0.01) o.beat = 19.7;
             else if (Math.abs(o.beat - 20.91) < 0.01) o.beat = 21.4;
+        }
+        // МЕНЯЙ: все жёсткие полки леса → проходимые снизу platform_oneway.
+        for (const o of objs) {
+            if (o.type === 'platform') o.type = 'platform_oneway';
+        }
+        // УБИРАЙ: наземные одиночные шипы по всему лесу, ковры сужаем.
+        // Полки, орбы, монеты и опасная механика остаются на месте.
+        for (let i = objs.length - 1; i >= 0; i--) {
+            const o = objs[i];
+            // Шар (ball) не прыгает — ковры в его зоне непроходимы.
+            // Убираем ковры после бита 150, где активен шар.
+            if (o.type === 'spike_carpet' && o.beat >= 150) {
+                objs.splice(i, 1);
+                continue;
+            }
+            // УБИРАЙ (системно): наземные одиночные шипы по всему лесу.
+            // Ковры сужаем до проходимой ширины, полки/орбы/механику сохраняем.
+            if (o.type === 'spike_carpet' && o.fromBeat !== undefined && o.toBeat !== undefined) {
+                o.toBeat = +(o.fromBeat + 0.65).toFixed(2);
+            }
+            const onGround = o.y === undefined || o.y === 0 || o.y === null;
+            if ((o.type === 'spike' || o.type === 'spike_small') && onGround) {
+                objs.splice(i, 1);
+            }
         }
     }
     return objs;
