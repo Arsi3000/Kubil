@@ -5569,7 +5569,7 @@ function _multLoadIcons() {
   if (!MULT_ON || _MULT.iconsStarted) return;
   _MULT.iconsStarted = true;
   let cached = '';
-  try { cached = localStorage.getItem('gd_mult_icons_v1') || ''; } catch (e) {}
+  try { cached = localStorage.getItem('gd_mult_icons_v2') || ''; } catch (e) {}
   const use = src => {
     const img = new Image();
     img.onload = () => { _MULT.icons = img; _MULT.iconsReady = true; };
@@ -5583,7 +5583,7 @@ function _multLoadIcons() {
     .then(blob => new Promise((resolve, reject) => {
       const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = reject; fr.readAsDataURL(blob);
     }))
-    .then(data => { try { localStorage.setItem('gd_mult_icons_v1', data); } catch (e) {} use(data); })
+    .then(data => { try { localStorage.setItem('gd_mult_icons_v2', data); } catch (e) {} use(data); })
     .catch(() => {});
 }
 // Подменяет SVG-иконку мультяшной картинкой. Нет картинки — остаётся SVG.
