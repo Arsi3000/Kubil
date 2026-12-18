@@ -5466,10 +5466,12 @@ const MULT_URLS = {
 const MULT_KINDS = ['arrow', 'chain_saw', 'gear', 'saw', 'spike_carpet', 'spike', 'spike_small'];
 const MULT_KINDS2 = ['block', 'chain_block', 'deco_block', 'enemy', 'floor', 'platform', 'slope'];
 const MULT_KINDS3 = ['orb', 'pad', 'coin', 'relic', 'ring', 'portal', 'secret', 'trigger'];
-// Порядок иконок в assets/mult-icons.webp (4 колонки, 96 px).
+// Порядок иконок в assets/mult-icons.webp (5 колонок, 96 px, 25 ячеек).
 const MULT_ICONS = ['hud_clock','hud_coin','hud_crown','hud_key','hud_life','hud_lock',
   'hud_pause','hud_play','hud_relic','hud_restart','hud_shield','mode_ship',
-  'mode_ufo','tab_blocks','tab_platform','tab_secret'];
+  'mode_ufo','tab_blocks','tab_platform','tab_secret',
+  'hud_star','mode_ball','mode_cube','tab_boost','tab_danger',
+  'tab_deco','tab_erase','tab_modes','tab_speed'];
 const MULT_LOCS = ['desert', 'forest', 'factory', 'school'];
 const MULT_PRESENT = new Set([
   'arrow_desert','arrow_forest','arrow_factory','arrow_school',
@@ -5596,7 +5598,7 @@ function multIcon(el, name) {
     const svg = el.querySelector('svg');
     if (svg) svg.style.display = 'none';
     el.style.backgroundImage = 'url(' + _MULT.icons.src + ')';
-    const cols = 4, rows = Math.ceil(MULT_ICONS.length / cols);
+    const cols = 5, rows = Math.ceil(MULT_ICONS.length / cols);
     const cx = i % cols, cy = Math.floor(i / cols);
     el.style.backgroundSize = (cols * 100) + '% ' + (rows * 100) + '%';
     el.style.backgroundPosition = (cx / (cols - 1) * 100) + '% ' + (cy / (rows - 1) * 100) + '%';
