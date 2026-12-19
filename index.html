@@ -2416,6 +2416,51 @@ const LEVEL_DATA = {
     { type: 'spike_carpet', beat: 190, fromBeat: 190, toBeat: 190.75 },
     { type: 'spike', beat: 195 },
     { type: 'spike_small', beat: 200 },
+    // ПЛОТНОСТЬ ×1.4, порция 1/6: препятствия в пустых зонах первых 50% карты.
+    // Узкие spike_small (0.5 блока) на земле, с зазором ≥3 битов от соседей.
+    { type: 'spike_small', beat: 6.8 },
+    { type: 'spike_small', beat: 22 },
+    { type: 'spike_small', beat: 44 },
+    { type: 'spike_small', beat: 59 },
+    // ПЛОТНОСТЬ ×1.4, порция 1/6: полки platform_oneway (проход снизу, не ловят бота).
+    { type: 'platform_oneway', beat: 27.5, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 72.5, v: 5, w: 3 },
+    // ПЛОТНОСТЬ ×1.4, порция 2/6: ещё 5 узких шипов в первых 50% (зазоры ≥3 бита).
+    { type: 'spike_small', beat: 9.8 },
+    { type: 'spike_small', beat: 17.2 },
+    { type: 'spike_small', beat: 29.5 },
+    { type: 'spike_small', beat: 40.5 },
+    { type: 'spike_small', beat: 31.5 }, // перенос с 58.5 (дубль с существующим 59) в чистую щель
+    // ПЛОТНОСТЬ ×1.4, порция 2/6: ещё 2 полки platform_oneway.
+    { type: 'platform_oneway', beat: 36.5, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 78.5, v: 5, w: 3 },
+    // ПЛОТНОСТЬ ×1.4, порция 3/6: шипы в проверенных щелях (≥2.5 бита от опасностей).
+    { type: 'spike_small', beat: 3.5 },
+    { type: 'spike_small', beat: 46.5 },
+    { type: 'spike', beat: 65 },
+    { type: 'spike_small', beat: 75.5 },
+    { type: 'spike_small', beat: 160 }, // во 2-ю половину для доводки общего +40%
+    // ПЛОТНОСТЬ ×1.4, порция 3/6: 4 полки platform_oneway в тех же щелях.
+    { type: 'platform_oneway', beat: 63.5, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 64.5, v: 4, w: 3 },
+    { type: 'platform_oneway', beat: 67, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 81, v: 5, w: 3 },
+    // ПЛОТНОСТЬ ×1.4, порция 4/6 (финал): доводим до +40% всего и в 1-й половине.
+    { type: 'spike_small', beat: 1 },
+    { type: 'spike_small', beat: 5.8 },
+    { type: 'spike_small', beat: 33.5 },
+    { type: 'spike_small', beat: 38.5 }, // перенос с 70.5 (дубль с gear@70),
+    { type: 'spike_small', beat: 162.5 },
+    { type: 'spike_small', beat: 179.5 },
+    { type: 'spike', beat: 192.5 },
+    { type: 'spike_small', beat: 197.5 },
+    { type: 'spike', beat: 202.5 },
+    { type: 'spike_small', beat: 175 },
+    // ПЛОТНОСТЬ ×1.4, порция 4/6: 4 полки platform_oneway во 2-й половине.
+    { type: 'platform_oneway', beat: 118, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 150, v: 5, w: 3 },
+    { type: 'platform_oneway', beat: 181, v: 4, w: 3 },
+    { type: 'platform_oneway', beat: 199, v: 5, w: 3 },
 ] };
 
 let level = [], levelLength = 0;
