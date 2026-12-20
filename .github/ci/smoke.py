@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Smoke-тест сборки Kubil для GitHub Actions.
-
-Зачем: на VPS агента 1 ядро / 2 ГБ, и Chromium рядом с gateway (1 ГБ RSS) убивается
-системой по памяти. Здесь, в раннере Actions, 16 ГБ — проверка проходит.
+"""Smoke-тест сборки Kubil для GitHub Actions (устойчив к медленному старту).
 
 Проверяет: страница открылась, ошибок консоли нет, канвас/кнопка/API на месте,
 игра стартует и живёт несколько секунд. Кладёт скриншоты в build/_ci/.
 
-Выход с кодом 1 = проверка провалена, публикация не должна идти.
+Старт в браузере асинхронный: обработчик `#start-btn` сначала ждёт
+`music.resume()` (AudioContext.resume), и на свежих Chrome (161+) это может
+занять больше 2.5 с. Поэтому состояние читаем polling'ом до 10 с через
+публичный API `window.GD.isRunning`, а не однократно. Если игра не стартовала
+за 10 с — тест всё равно падает.
 """
 import asyncio, pathlib, sys
 
@@ -17,6 +18,25 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]      # корень репо�
 PAGE = ROOT / "index.html"
 SHOTS = ROOT / "build" / "_ci"
 MAX_ERRORS = 0
+START_TIMEOUT_MS = 10000
+
+
+async def wait_running(page, name):
+    """Ждём, пока игра запустится; возвращаем (running, diag)."""
+    deadline = asyncio.get_event_loop().time() + START_TIMEOUT_MS / 1000
+    last = None
+    while asyncio.get_event_loop().time() < deadline:
+        last = await page.evaluate("""() => ({
+            running: window.GD && typeof window.GD.isRunning !== 'undefined'
+                ? !!window.GD.isRunning : null,
+            ctx: window.GD && window.GD.music && window.GD.music.ctx
+                ? window.GD.music.ctx.state : 'none',
+            alive: window.GD && window.GD.player ? !!window.GD.player.alive : null
+        })""")
+        if last["running"]:
+            return True, last
+        await page.wait_for_timeout(250)
+    return False, last
 
 
 async def main() -> int:
@@ -64,12 +84,10 @@ async def main() -> int:
             if info["startBtn"]:
                 try:
                     await page.click("#start-btn", timeout=10000)
-                    await page.wait_for_timeout(2500)
-                    running = await page.evaluate(
-                        "() => typeof isRunning !== 'undefined' ? !!isRunning : null")
-                    print(f"    после старта isRunning = {running}")
+                    running, diag = await wait_running(page, name)
+                    print(f"    после старта isRunning = {running} (diag: {diag})")
                     if running is False:
-                        failures.append(f"{name}: игра не стартовала после клика")
+                        failures.append(f"{name}: игра не стартовала после клика — {diag}")
                 except Exception as e:
                     failures.append(f"{name}: клик по «Начать» не сработал — {str(e)[:120]}")
 
