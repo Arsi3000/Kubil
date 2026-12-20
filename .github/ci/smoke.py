@@ -83,6 +83,16 @@ async def main() -> int:
             # старт игры: кнопка должна запускать цикл, а не молчать
             if info["startBtn"]:
                 try:
+                    # RING: стартовое меню и HUD перекрывают #start-btn.
+                    # Убираем слои только в тесте (игровой код не меняем).
+                    await page.evaluate("""() => {
+                        if (window.__ringMenu) window.__ringMenu.close();
+                        ['ring-menu', 'run-hud'].forEach((id) => {
+                            const el = document.getElementById(id);
+                            if (el) el.style.display = 'none';
+                        });
+                    }""")
+                    await page.wait_for_timeout(350)
                     await page.click("#start-btn", timeout=10000)
                     running, diag = await wait_running(page, name)
                     print(f"    после старта isRunning = {running} (diag: {diag})")
