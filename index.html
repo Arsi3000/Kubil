@@ -13691,5 +13691,1190 @@ function trainerPreviewLevel(levelData) {
     }
 }
 </script>
+<!-- ===== GD-WOW v1.0 · слой эффектов забега (04,06,09,10,12,18,19,20) ===== -->
+<script id="gd-wow-js">
+/* ============================================================
+   GD-WOW v1.0 · слой эффектов забега
+   Идеи 04, 06, 09, 10, 12, 18, 19, 20 — усиленные версии.
+   Работает поверх gd-merged.html: свой canvas, свои анимации,
+   физика и хитбоксы не читаются на запись.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__GD_WOW__) return;
+  window.__GD_WOW__ = true;
+
+  /* ---------- 1. Проверка совместимости сборки ---------- */
+  const NEED = [
+    'cameraX', 'cameraY', 'player', 'level', 'levelLength', 'isRunning', 'paused',
+    'music', 'CONFIG', 'TEMPO', 'getLocationForX', 'renderVisibleObjects',
+    'brighten', 'darkenColor', 'worldViewScale', 'spawnP', 'qualityActive',
+    'attempts', 'rhythmCombo', 'rhythmScore', 'checkpoints', 'reachedCheckpoint',
+    'practiceMode', 'collectedSecrets', 'deathMarks', 'MODE_COLORS', 'speedState', 'SPEED_STEPS'
+  ];
+  const missing = [];
+  for (let i = 0; i < NEED.length; i++) {
+    let t = 'err';
+    try { t = (0, eval)('typeof ' + NEED[i]); } catch (e) { t = 'err'; }
+    if (t === 'undefined' || t === 'err') missing.push(NEED[i]);
+  }
+  if (missing.length) {
+    console.warn('[GD-WOW] сборка не совпала, слой выключен. Нет:', missing.join(', '));
+    return;
+  }
+
+  /* ---------- 2. Константы ---------- */
+  const KEY = 'gd_wow_v1';
+  const opt = { master: true, assist: true, post: true };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') Object.assign(opt, o); }
+  } catch (e) {}
+  const saveOpt = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch (e) {} };
+
+  const MODE_RU = {
+    cube: 'КУБ', ship: 'КОРАБЛЬ', ball: 'ШАР', ufo: 'НЛО', wave: 'ВОЛНА',
+    robot: 'РОБОТ', spider: 'ПАУК', swing: 'СВИНГ',
+    mini: 'МИНИ', full: 'ФУЛЛ', dual: 'ДВОЙНОЙ'
+  };
+  const SPEED_RU = { slow: 'МЕДЛЕННО', normal: 'НОРМА', fast: 'БЫСТРО', veryfast: 'ОЧ. БЫСТРО', extreme: 'ЭКСТРИМ' };
+  const LETHAL = {
+    spike: 1, spike_small: 1, saw: 1, gear: 1, chain_saw: 1,
+    spike_carpet: 1, arrow_block: 1, chain_block: 1, enemy: 1
+  };
+  const SAFE = { orb: 1, pad: 1, coin: 1, relic: 1, ring: 1, secret: 1 };
+
+  /* ---------- 3. Состояние ---------- */
+  const S = {
+    now: 0, beat: 0, pulse: 0, pre: 0, bar: -1,
+    combo: 0, comboMax: 0, comboPop: 0, comboLostAt: -9,
+    callouts: [], rituals: [], portals: [], confetti: [], impact: [],
+    reached: -1, lastLoc: '', critSeed: 0,
+    deathAt: -9, deathSX: 0, deathSY: 0, respawnAt: -9, wasAlive: true,
+    finishAt: -9, grade: null, runStart: 0, runDeaths: 0,
+    maxComboEver: 0, panelsBuilt: false, lastFrame: 0, frames: 0
+  };
+
+  /* ---------- 4. Canvas ---------- */
+  const cv = document.createElement('canvas');
+  cv.id = 'wow-fx';
+  cv.setAttribute('aria-hidden', 'true');
+  cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;';
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d', { alpha: true });
+  let dpr = 1, W = 0, H = 0;
+
+  function resize() {
+    dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+
+  /* ---------- 5. Утилиты ---------- */
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const Q = () => (typeof qualityActive === 'string' ? qualityActive : 'high');
+  const isHigh = () => Q() === 'high';
+  const isMed = () => Q() !== 'low';
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function vinfo() {
+    const vs = worldViewScale() || 1;
+    const ws = W / vs, hs = H / vs;
+    return { vs: vs, ws: ws, hs: hs, groundY: hs - CONFIG.groundHeight, camY: (isRunning || paused) ? cameraY : 0 };
+  }
+
+  function applyWorld(v) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const zoom = 1 + 0.02 * S.pulse;
+    if (zoom > 1.001) {
+      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
+    }
+    ctx.scale(v.vs, v.vs);
+  }
+
+  function worldObjects(v, ahead) {
+    let arr = [];
+    try { arr = renderVisibleObjects(cameraX, v.ws) || []; } catch (e) { arr = []; }
+    if (ahead) {
+      const lim = cameraX + v.ws + ahead;
+      arr = arr.filter(o => (o.x || 0) <= lim);
+    }
+    return arr.length > 90 ? arr.slice(0, 90) : arr;
+  }
+
+  function objScreen(o, v) {
+    return { x: o.x - cameraX, y: v.groundY - o.y - o.h + v.camY, w: o.w, h: o.h };
+  }
+
+  /* ---------- 6. ПУЛЬС (идея 04, усиленная) ---------- */
+  function beatPulseNow() {
+    const bpm = (TEMPO && TEMPO.bpm) || CONFIG.BPM || 128;
+    const bt = 60 / bpm;
+    S.beat = (music && music.isPlaying) ? music.getBeatFloat() : 0;
+    const frac = S.beat - Math.floor(S.beat);
+    const since = frac * bt;
+    S.pulse = Math.exp(-since / 0.13);
+    S.pre = frac > 0.85 ? (frac - 0.85) / 0.15 : 0;
+    const bar = Math.floor(S.beat / 4);
+    if (bar !== S.bar && music && music.isPlaying) {
+      S.bar = bar;
+      S.barAt = S.now;
+    }
+    return bt;
+  }
+
+  function rimPath(o, s, v, inset) {
+    const k = inset || 0;
+    const x = s.x + k, y = s.y + k, w = Math.max(2, s.w - k * 2), h = Math.max(2, s.h - k * 2);
+    ctx.beginPath();
+    if (o.type === 'spike' || o.type === 'spike_small') {
+      if (o.flip) {
+        ctx.moveTo(x + s.w / 2, y + s.h); ctx.lineTo(x + s.w, y); ctx.lineTo(x, y);
+      } else {
+        ctx.moveTo(x + s.w / 2, y); ctx.lineTo(x + s.w, y + s.h); ctx.lineTo(x, y + s.h);
+      }
+      ctx.closePath();
+    } else if (o.type === 'saw' || o.type === 'gear' || o.type === 'chain_saw' || o.type === 'enemy') {
+      const r = (o.type === 'enemy') ? Math.min(s.w, s.h) * 0.42 : (o.radius || s.w / 2);
+      const cx = x + s.w / 2, cy = y + s.h / 2;
+      ctx.arc(cx, cy, Math.max(3, r + k), 0, Math.PI * 2);
+    } else if (o.type === 'spike_carpet') {
+      const n = Math.max(2, Math.round(s.w / (CONFIG.blockUnit * 0.5)));
+      for (let i = 0; i < n; i++) {
+        const x0 = x + i * w / n;
+        ctx.moveTo(x0, y + h); ctx.lineTo(x0 + w / (n * 2), y); ctx.lineTo(x0 + w / n, y + h);
+      }
+    } else {
+      const r = Math.min(10, w * 0.2);
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    }
+  }
+
+  function drawPulse(v) {
+    if (!isMed() || !(isRunning || paused)) return;
+    const objs = worldObjects(v);
+    const p = S.pulse, pre = S.pre;
+    const heat = 0.35 + 0.65 * p;
+    const breathe = 1 - 0.05 * pre;          // «вдох» перед ударом
+    const strong = S.now - (S.barAt || -9) < 0.10; // сильная доля
+    let drawn = 0;
+    for (let i = 0; i < objs.length && drawn < 34; i++) {
+      const o = objs[i];
+      if (!LETHAL[o.type] && !SAFE[o.type]) continue;
+      const s = objScreen(o, v);
+      if (s.x < -140 || s.x > v.ws + 140) continue;
+      const lethal = !!LETHAL[o.type];
+      const col = lethal ? '#ffffff' : (MODE_COLORS.ball || '#ffe14d');
+      ctx.save();
+      ctx.lineJoin = 'round';
+      // внешнее тепло
+      ctx.globalAlpha = (lethal ? 0.10 : 0.06) * heat * breathe;
+      ctx.strokeStyle = lethal ? '#ff3b30' : '#78f0d0';
+      ctx.lineWidth = 9;
+      rimPath(o, s, v, 2); ctx.stroke();
+      // яркая кромка
+      ctx.globalAlpha = (lethal ? 0.34 : 0.20) * heat;
+      ctx.strokeStyle = lethal ? col : '#78f0d0';
+      ctx.lineWidth = lethal ? (strong ? 2.6 : 1.8) : 1.2;
+      rimPath(o, s, v, 0.5); ctx.stroke();
+      // «наполнение» безопасных объектов — пульсирующее ядро
+      if (!lethal) {
+        const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+        const r = Math.min(s.w, s.h) * (0.16 + 0.10 * p);
+        ctx.globalAlpha = 0.22 + 0.5 * p;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, r), 0, Math.PI * 2); ctx.fill();
+      }
+      // пила/шестерня: три кольца-гало
+      if (o.type === 'saw' || o.type === 'gear' || o.type === 'chain_saw') {
+        const r = (o.radius || s.w / 2);
+        const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+        for (let ring = 0; ring < 3; ring++) {
+          const k = 1.06 + ring * 0.16 + p * 0.10;
+          ctx.globalAlpha = (0.30 - ring * 0.08) * (0.5 + p);
+          ctx.lineWidth = 2 - ring * 0.5;
+          ctx.strokeStyle = ring === 0 ? '#ffd166' : '#ff3b30';
+          ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      drawn++;
+    }
+    // ударная волна по всей сцене на сильную долю (каждый 4-й бит)
+    if (strong && isHigh()) {
+      const k = (S.now - S.barAt) / 0.10;
+      ctx.save();
+      ctx.globalAlpha = 0.12 * (1 - k);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, v.ws, v.hs);
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 7. ЖИВОЙ ФОН (идея 06, усиленная) ---------- */
+  const CRIT = {
+    'ПУСТЫНЯ': { kind: 'scarab', col: '#f7d9a5', n: 4, span: 420 },
+    'ЛЕС':     { kind: 'bird',   col: '#9ae6b4', n: 5, span: 360 },
+    'ЗАВОД':   { kind: 'drone',  col: '#93c5fd', n: 3, span: 520 },
+    'ШКОЛА':   { kind: 'plane',  col: '#fbcfe8', n: 4, span: 400 }
+  };
+
+  function drawCritters(v, loc) {
+    if (!isMed() || !(isRunning || paused)) return;
+    const cfg = CRIT[loc && loc.name] || CRIT['ПУСТЫНЯ'];
+    const par = 0.45;
+    const seedA = (loc && loc.name ? loc.name.length : 3) * 37;
+    const scatter = clamp(1 - (S.now - S.deathAt) / 0.9, 0, 1);
+    for (let i = 0; i < cfg.n; i++) {
+      const span = cfg.span;
+      const base = i * span + (Math.sin(seedA + i * 7.3) * 60);
+      let sx = ((base - cameraX * par) % (span * cfg.n) + span * cfg.n) % (span * cfg.n);
+      sx -= span * 0.5;
+      if (sx < -180 || sx > v.ws + 180) continue;
+      const phase = S.now * 0.8 + i * 1.7;
+      const breath = 0.55 + 0.45 * S.pulse;
+      const alpha = (0.20 + 0.22 * breath) * (1 - 0.45 * scatter);
+      const yBase = v.groundY * 0.62 + Math.sin(seedA + i * 3.1) * v.groundY * 0.18;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = cfg.col;
+      ctx.strokeStyle = cfg.col;
+      ctx.lineWidth = 1.5;
+
+      if (cfg.kind === 'scarab') {
+        const wig = Math.sin(phase * 6) * 2.5;
+        const cy = yBase + 24;
+        ctx.beginPath(); ctx.ellipse(sx, cy, 9, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 8, cy - 1, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = alpha * 0.8;
+        for (let l = -1; l <= 1; l++) {
+          ctx.beginPath();
+          ctx.moveTo(sx + l * 3, cy + 4);
+          ctx.lineTo(sx + l * 3 + wig, cy + 9);
+          ctx.stroke();
+        }
+      } else if (cfg.kind === 'bird') {
+        const fly = Math.max(0, Math.sin(S.now * 0.45 + i * 2.1) - 0.82) * 5.2;
+        const bx = sx + fly * 90, by = yBase - fly * 120 + Math.sin(phase * 2) * 4;
+        if (fly > 0.02) {
+          const flap = Math.sin(S.now * 16 + i) * 7;
+          ctx.beginPath();
+          ctx.moveTo(bx - 8, by); ctx.quadraticCurveTo(bx - 3, by - flap, bx, by);
+          ctx.quadraticCurveTo(bx + 3, by - flap, bx + 8, by);
+          ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.ellipse(bx, by, 6, 3.6, -0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(bx + 5.5, by - 2.5, 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+        // светляки: подлетают к герою при серии комбо
+        if (i === 1 && S.combo >= 8) {
+          const px = player.x - cameraX, py = v.groundY - player.y - player.h / 2;
+          for (let f = 0; f < 5; f++) {
+            const a = S.now * 1.6 + f * 1.25;
+            const rr = 46 + Math.sin(S.now * 2 + f) * 10;
+            ctx.globalAlpha = 0.35 + 0.3 * S.pulse;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px + Math.cos(a) * rr, py + Math.sin(a * 1.3) * rr * 0.7, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (cfg.kind === 'drone') {
+        const dx = sx + Math.sin(phase * 0.6) * 40, dy = yBase - 40 + Math.cos(phase * 0.9) * 12;
+        ctx.beginPath(); ctx.arc(dx, dy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = alpha * 0.5;
+        ctx.beginPath(); ctx.ellipse(dx, dy, 9, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
+        // сканирующий луч
+        const sweep = Math.sin(S.now * 0.7 + i) * 0.5;
+        ctx.globalAlpha = alpha * (0.12 + 0.16 * S.pulse);
+        const g = ctx.createLinearGradient(dx, dy, dx + Math.sin(sweep) * 160, v.groundY);
+        g.addColorStop(0, cfg.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy);
+        ctx.lineTo(dx + Math.sin(sweep) * 160 - 26, v.groundY);
+        ctx.lineTo(dx + Math.sin(sweep) * 160 + 26, v.groundY);
+        ctx.closePath(); ctx.fill();
+      } else {
+        const t = S.now * 0.25 + i * 0.7;
+        const px2 = sx + Math.cos(t) * 70, py2 = yBase - 70 + Math.sin(t * 1.4) * 26;
+        ctx.translate(px2, py2); ctx.rotate(Math.cos(t) * 0.2);
+        ctx.beginPath();
+        ctx.moveTo(10, 0); ctx.lineTo(-3, 6); ctx.lineTo(-1, 0); ctx.lineTo(-3, -6);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 8. ЧЕКПОИНТ-РИТУАЛ (идея 09, усиленная) ---------- */
+  function detectCheckpoint(v) {
+    if (typeof reachedCheckpoint !== 'number' || !checkpoints || !checkpoints.length) return;
+    if (reachedCheckpoint === S.reached) return;
+    if (reachedCheckpoint > S.reached && reachedCheckpoint >= 0) {
+      const beat = checkpoints[reachedCheckpoint] || 0;
+      const loc = getLocationForX(beat * CONFIG.pixelsPerBeat);
+      S.rituals.push({
+        beat: beat, t0: S.now, col: (loc && loc.accent) || '#a78bfa',
+        idx: reachedCheckpoint, attempts: attempts, seen: false
+      });
+      if (S.rituals.length > 6) S.rituals.shift();
+    }
+    S.reached = reachedCheckpoint;
+  }
+
+  function drawCheckpoints(v) {
+    if (!isMed() || !(isRunning || paused)) return;
+    const ppb = CONFIG.pixelsPerBeat;
+    // постоянные «швы секций» каждые 8 битов — тихий ритм карты
+    if (isHigh()) {
+      const b0 = Math.max(0, Math.floor(cameraX / ppb / 8));
+      const b1 = Math.ceil((cameraX + v.ws) / ppb / 8);
+      for (let b = b0; b <= b1; b++) {
+        const x = b * 8 * ppb - cameraX;
+        if (x < -2 || x > v.ws + 2) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.05 + 0.05 * S.pulse;
+        ctx.strokeStyle = '#a78bfa';
+        ctx.setLineDash([2, 14]);
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, v.groundY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+    for (const r of S.rituals) {
+      const age = S.now - r.t0;
+      const life = 4.2;
+      if (age > life) continue;
+      const x = r.beat * ppb - cameraX;
+      if (x < -420 || x > v.ws + 420) continue;
+      const k = clamp(age / 0.45, 0, 1);
+      const fade = 1 - clamp((age - 2.6) / (life - 2.6), 0, 1);
+      ctx.save();
+      // столб света
+      const pillarH = v.groundY * 0.92 * smooth(k);
+      const g = ctx.createLinearGradient(0, v.groundY - pillarH, 0, v.groundY);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.55, r.col);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.16 * fade;
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 26, v.groundY - pillarH, 52, pillarH);
+      ctx.globalAlpha = 0.5 * fade;
+      ctx.fillStyle = r.col;
+      ctx.fillRect(x - 1.5, v.groundY - pillarH, 3, pillarH);
+      // волны по полу
+      for (let w = 0; w < 3; w++) {
+        const wk = clamp((age - w * 0.14) / 0.9, 0, 1);
+        if (wk <= 0) continue;
+        ctx.globalAlpha = 0.30 * (1 - wk) * fade;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5 * (1 - wk) + 0.5;
+        ctx.beginPath();
+        ctx.ellipse(x, v.groundY, 30 + wk * 240, 8 + wk * 34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // флаг и номер сектора
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.fillStyle = r.col;
+      ctx.fillRect(x - 1, v.groundY - pillarH * 0.78, 2, pillarH * 0.78);
+      ctx.beginPath();
+      ctx.moveTo(x + 1, v.groundY - pillarH * 0.78);
+      ctx.lineTo(x + 30, v.groundY - pillarH * 0.78 + 9);
+      ctx.lineTo(x + 1, v.groundY - pillarH * 0.78 + 18);
+      ctx.closePath(); ctx.fill();
+      // подпись: рисуем только первые 2 секунды
+      if (age < 2.2) {
+        ctx.globalAlpha = 0.9 * (1 - clamp((age - 1.4) / 0.8, 0, 1));
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ЧЕКПОИНТ ' + (r.idx + 1), x, v.groundY - 92);
+        if (r.attempts > 0) {
+          ctx.globalAlpha *= 0.6;
+          ctx.font = '600 10px system-ui, sans-serif';
+          ctx.fillText('попыток в банке: ' + r.attempts, x, v.groundY - 76);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 9. КОМБО (идея 10, усиленная) ---------- */
+  const TIER = [
+    { min: 0,  col: '#94a3b8', name: '—' },
+    { min: 4,  col: '#60a5fa', name: 'В РИТМЕ' },
+    { min: 8,  col: '#f472b6', name: 'СЕРИЯ' },
+    { min: 12, col: '#fbbf24', name: 'ОГОНЬ' }
+  ];
+  function tierOf(n) {
+    let t = TIER[0];
+    for (const x of TIER) if (n >= x.min) t = x;
+    return t;
+  }
+
+  function drawCombo(v) {
+    if (!isMed() || !isRunning) return;
+    const n = rhythmCombo | 0;
+    if (n !== S.combo) {
+      if (n > S.combo) { S.comboPop = S.now; }
+      else if (n < S.combo) { S.comboLostAt = S.now; }
+      S.combo = n;
+      if (n > S.maxComboEver) S.maxComboEver = n;
+    }
+    if (n <= 0) return;
+    const t = tierOf(n);
+    const px = player.x - cameraX;
+    const py = v.groundY - player.y - player.h;
+    const pop = clamp(1 - (S.now - S.comboPop) / 0.18, 0, 1);
+    const scl = 1 + 0.45 * pop * pop;
+    const x = px + 34, y = py + 6;
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(scl, scl);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = t.col;
+    ctx.font = '900 26px system-ui, sans-serif';
+    ctx.fillText('×' + n, 0, 0);
+    ctx.globalAlpha = 0.55;
+    ctx.font = '700 8px system-ui, sans-serif';
+    ctx.fillText(t.name, 1, 16);
+    ctx.restore();
+
+    // цепочка из 12 точек под множителем
+    const dots = 12, dw = 5.4, gap = 2.4;
+    const bx = px + 34, by = py + 30;
+    for (let i = 0; i < dots; i++) {
+      const on = i < n;
+      ctx.globalAlpha = on ? 0.85 : 0.18;
+      ctx.fillStyle = on ? t.col : '#64748b';
+      const d = on ? 1 + 0.5 * S.pulse : 1;
+      ctx.beginPath();
+      ctx.arc(bx + i * (dw + gap), by, (dw / 2) * d, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // аура вокруг героя на высоких сериях
+    if (n >= 8) {
+      const cx = px + player.w / 2, cy = v.groundY - player.y - player.h / 2;
+      ctx.globalAlpha = 0.22 + 0.18 * S.pulse;
+      ctx.strokeStyle = t.col;
+      ctx.lineWidth = 2;
+      const rr = player.w * (0.85 + 0.10 * S.pulse);
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      if (n >= 12) {
+        ctx.globalAlpha = 0.16;
+        ctx.setLineDash([4, 8]);
+        ctx.lineDashOffset = -S.now * 40;
+        ctx.beginPath(); ctx.arc(cx, cy, rr + 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // края экрана светятся на серии
+    if (n >= 8) {
+      const a = 0.05 + 0.05 * S.pulse;
+      const g = ctx.createLinearGradient(0, 0, 90, 0);
+      g.addColorStop(0, t.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, 0, 90, v.hs);
+    }
+  }
+
+  function drawCallouts(v) {
+    if (!isRunning && !paused) return;
+    const px = player.x - cameraX + player.w / 2;
+    const py = v.groundY - player.y - player.h - 34;
+    for (let i = S.callouts.length - 1; i >= 0; i--) {
+      const c = S.callouts[i];
+      const age = S.now - c.t0;
+      if (age > 0.75) { S.callouts.splice(i, 1); continue; }
+      const k = age / 0.75;
+      const rise = -26 * smooth(k);
+      const scl = 0.8 + 0.5 * smooth(clamp(age / 0.14, 0, 1));
+      ctx.save();
+      ctx.translate(px, py + rise);
+      ctx.scale(scl, scl);
+      ctx.globalAlpha = 1 - k * k;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 17px system-ui, sans-serif';
+      ctx.fillStyle = c.col;
+      ctx.fillText(c.text, 0, 0);
+      // ударное кольцо от текста
+      if (age < 0.30) {
+        const rk = age / 0.30;
+        ctx.globalAlpha = (1 - rk) * 0.5;
+        ctx.strokeStyle = c.col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 2, 16 + rk * 46, 6 + rk * 16, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 10. ПОРТАЛ-ОКНО (идея 12, усиленная) ---------- */
+  const _portalCache = {};
+  function portalPreview(kind, col) {
+    const key = kind + '|' + col;
+    if (_portalCache[key]) return _portalCache[key];
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(6,12,24,0.55)';
+    g.fillRect(0, 0, 96, 128);
+    g.strokeStyle = col; g.lineWidth = 2; g.fillStyle = col;
+    g.shadowBlur = 8; g.shadowColor = col;
+    const cx = 48, cy = 64;
+    if (kind === 'cube') { g.fillRect(cx - 14, cy - 14, 28, 28); g.strokeRect(cx - 14, cy - 14, 28, 28); }
+    else if (kind === 'ship') {
+      g.beginPath(); g.moveTo(cx + 20, cy); g.lineTo(cx - 16, cy - 12);
+      g.lineTo(cx - 16, cy + 12); g.closePath(); g.fill();
+    } else if (kind === 'ball') {
+      g.beginPath(); g.arc(cx, cy, 16, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#0b1424'; g.lineWidth = 3;
+      g.beginPath(); g.arc(cx, cy, 10, 0.4, 3.4); g.stroke();
+    } else if (kind === 'ufo') {
+      g.beginPath(); g.ellipse(cx, cy + 4, 20, 8, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(cx, cy - 4, 10, Math.PI, 0); g.fill();
+    } else if (kind === 'wave') {
+      g.lineWidth = 3; g.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const x = cx - 22 + i * 2.2, y = cy + Math.sin(i * 0.9) * 12;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+    } else if (kind === 'robot') {
+      g.fillRect(cx - 12, cy - 16, 24, 22);
+      g.fillRect(cx - 10, cy + 6, 6, 12); g.fillRect(cx + 4, cy + 6, 6, 12);
+    } else if (kind === 'spider') {
+      g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 2.5;
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + i * 9, cy + 18); g.stroke();
+      }
+    } else if (kind === 'swing') {
+      g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 14, cy + 12); g.stroke();
+      g.beginPath(); g.arc(cx + 14, cy + 16, 7, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'speed') {
+      g.lineWidth = 4; g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 0.4 + i * 0.25;
+        g.beginPath(); g.moveTo(cx - 18 + i * 4, cy - 14 + i * 12);
+        g.lineTo(cx + 14 + i * 4, cy - 14 + i * 12); g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else {
+      g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.fill();
+    }
+    g.shadowBlur = 0;
+    _portalCache[key] = c;
+    return c;
+  }
+
+  function drawPortals(v) {
+    if (!isMed() || !(isRunning || paused)) return;
+    const objs = worldObjects(v, 500);
+    const ppb = CONFIG.pixelsPerBeat;
+    for (const o of objs) {
+      if (o.type !== 'portal') continue;
+      const s = objScreen(o, v);
+      if (s.x < -220 || s.x > v.ws + 120) continue;
+      const kind = o.speed ? 'speed' : (o.mode || 'cube');
+      const col = o.speed
+        ? ((SPEED_STEPS.find(x => x.name === o.speed) || {}).color || '#94a3b8')
+        : (MODE_COLORS[o.mode] || '#22d3ee');
+      const label = o.speed ? ('×' + (SPEED_STEPS.find(x => x.name === o.speed) || {}).mul || '') : (MODE_RU[o.mode] || 'ПОРТАЛ');
+      const sub = o.speed ? (SPEED_RU[o.speed] || '') : 'СМЕНА РЕЖИМА';
+      const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+      const rx = s.w / 2, ry = s.h / 2;
+      const approach = (o.x - player.x) / (CONFIG.speed * (speedState.mul || 1) * (60 / ((TEMPO && TEMPO.bpm) || 128)) );
+      const near = clamp(1 - Math.abs(approach) / 2, 0, 1);   // 1 = вход через 0с
+
+      ctx.save();
+      // окно: тёмная внутренняя сцена
+      const pr = portalPreview(kind, col);
+      ctx.globalAlpha = 0.55 + 0.15 * S.pulse;
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.86, ry * 0.9, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(pr, cx - rx * 0.8, cy - ry * 0.86, rx * 1.6, ry * 1.72);
+      ctx.restore();
+      // 4 ирисовых кольца
+      for (let i = 0; i < 4; i++) {
+        const k = 1.02 + i * 0.075;
+        ctx.globalAlpha = (0.45 - i * 0.08) * (0.6 + 0.6 * S.pulse);
+        ctx.strokeStyle = i === 0 ? '#ffffff' : col;
+        ctx.lineWidth = i === 0 ? 2.2 : 1.4;
+        ctx.setLineDash(i % 2 ? [10, 8] : []);
+        ctx.lineDashOffset = (i % 2 ? 1 : -1) * S.now * (26 + i * 14);
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // обратный отсчёт последних 2 битов
+      if (near > 0.001) {
+        ctx.globalAlpha = 0.55 * near;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 1.34, ry * 1.34, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - near));
+        ctx.stroke();
+      }
+      // подпись
+      ctx.globalAlpha = 0.9;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 11px system-ui, sans-serif';
+      ctx.fillText(label, cx, s.y + s.h + 18);
+      ctx.globalAlpha = 0.55;
+      ctx.font = '600 7px system-ui, sans-serif';
+      ctx.fillStyle = col;
+      ctx.fillText(sub, cx, s.y + s.h + 30);
+      ctx.restore();
+      // частицы по контуру — 6 точек, бегут по эллипсу
+      if (isHigh()) {
+        for (let i = 0; i < 6; i++) {
+          const a = S.now * 1.2 + i * Math.PI / 3;
+          ctx.globalAlpha = 0.35 + 0.35 * S.pulse;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * rx * 1.12, cy + Math.sin(a) * ry * 1.12, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function portalBurst(o) {
+    try {
+      const v = vinfo();
+      const s = objScreen(o, v);
+      S.impact.push({ x: s.x + s.w / 2, y: s.y + s.h / 2, t0: S.now, col: '#ffffff', r: Math.max(s.w, s.h) * 0.7 });
+      if (S.impact.length > 8) S.impact.shift();
+    } catch (e) {}
+  }
+
+  /* ---------- 11. ПОСТ-ЭФФЕКТЫ (идея 18, усиленная) ---------- */
+  let _scanPat = null, _grainPat = null, _streakCv = null, _vig = null;
+  function buildPostAssets() {
+    const sc = document.createElement('canvas'); sc.width = 4; sc.height = 4;
+    const sg = sc.getContext('2d');
+    sg.fillStyle = 'rgba(0,0,0,0.55)'; sg.fillRect(0, 0, 4, 1);
+    _scanPat = ctx.createPattern(sc, 'repeat');
+    const gr = document.createElement('canvas'); gr.width = 128; gr.height = 128;
+    const gg = gr.getContext('2d');
+    const img = gg.createImageData(128, 128);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 120 + Math.random() * 135;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 26;
+    }
+    gg.putImageData(img, 0, 0);
+    _grainPat = ctx.createPattern(gr, 'repeat');
+    _streakCv = document.createElement('canvas');
+    _streakCv.width = 512; _streakCv.height = 512;
+    const sk = _streakCv.getContext('2d');
+    for (let i = 0; i < 46; i++) {
+      const side = i % 2;
+      const y = Math.random() * 512;
+      const len = 40 + Math.random() * 150;
+      const x0 = side ? 512 - (20 + Math.random() * 90) : 20 + Math.random() * 90;
+      sk.strokeStyle = 'rgba(255,255,255,' + (0.05 + Math.random() * 0.14).toFixed(3) + ')';
+      sk.lineWidth = Math.random() < 0.3 ? 2 : 1;
+      sk.beginPath(); sk.moveTo(x0, y); sk.lineTo(x0 + (side ? len : -len), y); sk.stroke();
+    }
+    _vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.75);
+    _vig.addColorStop(0, 'rgba(0,0,0,0)');
+    _vig.addColorStop(1, 'rgba(0,0,0,0.55)');
+  }
+
+  function drawPost(v) {
+    if (!isMed() || !opt.post) return;
+    const spd = (speedState && speedState.mul) ? speedState.mul : 1;
+    const heat = clamp((spd - 1) / 1.2, 0, 1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // виньетка: мягкая всегда, плотнее на скорости
+    ctx.globalAlpha = 0.18 + 0.30 * heat + 0.12 * S.pulse;
+    ctx.fillStyle = _vig; ctx.fillRect(0, 0, W, H);
+    // скан-линии
+    if (isHigh() && _scanPat) {
+      ctx.globalAlpha = 0.055;
+      ctx.fillStyle = _scanPat; ctx.fillRect(0, 0, W, H);
+    }
+    // зерно
+    if (isHigh() && _grainPat) {
+      ctx.globalAlpha = 0.045 + 0.01 * Math.random();
+      ctx.fillStyle = _grainPat;
+      const ox = (Math.random() * 128) | 0, oy = (Math.random() * 128) | 0;
+      ctx.translate(-ox, -oy);
+      ctx.fillRect(0, 0, W + 128, H + 128);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // штрихи скорости по краям
+    if (heat > 0.05 && _streakCv) {
+      ctx.globalAlpha = 0.20 * heat;
+      ctx.drawImage(_streakCv, 0, 0, W, H);
+    }
+    // сдвоение кадра на скорости (хроматический «смаз»)
+    if (isHigh() && heat > 0.12) {
+      const game = document.getElementById('game');
+      if (game && game.width) {
+        const dx = 1.5 + 4 * heat;
+        try {
+          ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = 0.10 * heat;
+          ctx.filter = 'blur(' + (0.6 + 1.6 * heat).toFixed(1) + 'px)';
+          ctx.drawImage(game, dx, 0, W, H);
+          ctx.filter = 'none';
+          ctx.globalCompositeOperation = 'source-over';
+        } catch (e) { ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over'; }
+      }
+    }
+    ctx.globalAlpha = 1;
+    // сильная доля: короткая вспышка
+    if (isHigh() && (S.now - (S.barAt || -9)) < 0.06) {
+      ctx.globalAlpha = 0.035;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawImpacts(v) {
+    for (let i = S.impact.length - 1; i >= 0; i--) {
+      const im = S.impact[i];
+      const age = S.now - im.t0;
+      if (age > 0.55) { S.impact.splice(i, 1); continue; }
+      const k = age / 0.55;
+      ctx.save();
+      ctx.translate(im.x, im.y);
+      ctx.globalAlpha = (1 - k) * 0.7;
+      ctx.strokeStyle = im.col; ctx.lineWidth = 3 * (1 - k) + 0.6;
+      ctx.beginPath(); ctx.arc(0, 0, im.r * (0.4 + k * 1.9), 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = (1 - k) * 0.35;
+      ctx.beginPath(); ctx.arc(0, 0, im.r * (0.2 + k * 1.3), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 12. ПРИЗРАК БУДУЩЕГО (идея 19, усиленная) ---------- */
+  function lethalAt(wx, wy) {
+    const v = vinfo();
+    const arr = worldObjects(v, 900);
+    for (const o of arr) {
+      if (!LETHAL[o.type]) continue;
+      const ox = o.x, oy = o.y, ow = o.w || 0, oh = o.h || 0;
+      if (o.type === 'saw' || o.type === 'gear' || o.type === 'chain_saw' || o.type === 'enemy') {
+        const r = (o.radius || ow / 2);
+        const cx = ox + ow / 2, cy = oy + oh / 2;
+        if (Math.abs(wx - cx) < r * 0.8 && Math.abs(wy - cy) < r * 0.8) return true;
+      } else if (wx > ox - 6 && wx < ox + ow + 6 && wy > oy - 6 && wy < oy + oh + 6) return true;
+    }
+    return false;
+  }
+
+  function drawGhost(v) {
+    if (!opt.assist || !isMed() || !isRunning || !player.alive) return;
+    const spd = CONFIG.speed * (speedState.mul || 1);
+    const objs = worldObjects(v, spd * 1.8);
+    const horizon = player.x + spd * 1.7;
+    for (const o of objs) {
+      if (o.x <= player.x + 40) continue;
+      const dist = (o.x - player.x) / (spd * 1.7);
+      if (dist > 1) continue;
+      const a = 0.10 + 0.30 * (1 - dist);
+      const lethal = !!LETHAL[o.type];
+      if (!lethal && !SAFE[o.type]) continue;
+      const s = objScreen(o, v);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = lethal ? '#ff6b6b' : '#78f0d0';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 6]);
+      ctx.lineDashOffset = -S.now * 24;
+      rimPath(o, s, v, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    const g = TEMPO.gravity || CONFIG.gravity;
+    const mode = player.mode;
+    let x = player.x, y = player.y, vy = player.vy;
+    const dt = 1 / 60;
+    const pts = [];
+    for (let i = 0; i < 40; i++) {
+      x += spd * dt;
+      if (x > horizon) break;
+      if (mode === 'ship') { vy += g * 0.25 * dt; vy = clamp(vy, -TEMPO.shipMaxV, TEMPO.shipMaxV); }
+      else if (mode === 'wave') { vy = (i % 24 < 12 ? 1 : -1) * TEMPO.shipMaxV * 0.55; }
+      else if (mode === 'ball') { vy += g * dt; if (y <= 0) { y = 0; vy = -TEMPO.ballImpulse; } }
+      else { vy += g * dt * (i < 2 && player.grounded ? 0 : 1); }
+      y -= vy * dt;
+      if (y < 0) { y = 0; vy = 0; }
+      const top = (CONFIG.worldBlocksHigh * CONFIG.blockUnit) - player.h;
+      if (y > top) { y = top; vy = 0; }
+      pts.push({ x: x - cameraX, y: v.groundY - y - player.h / 2 + v.camY, x2: x, y2: y });
+    }
+    if (pts.length > 2) {
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 7]);
+      ctx.lineDashOffset = -S.now * 30;
+      let lastBad = false;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const bad = lethalAt(b.x2, b.y2);
+        ctx.globalAlpha = bad ? 0.55 : 0.26;
+        ctx.strokeStyle = bad ? '#ff4d4d' : '#78f0d0';
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        lastBad = bad;
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#78f0d0';
+      ctx.beginPath(); ctx.arc(pts[pts.length - 1].x, pts[pts.length - 1].y, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    for (const o of objs) {
+      if (!SAFE[o.type]) continue;
+      const dtArrive = (o.x - player.x) / spd;
+      if (dtArrive < 0 || dtArrive > 1.6) continue;
+      const bt = 60 / ((TEMPO && TEMPO.bpm) || 128);
+      const beatsAhead = dtArrive / bt;
+      const phase = 1 - (beatsAhead - Math.floor(beatsAhead));
+      const s = objScreen(o, v);
+      const k = Math.max(0, 1 - Math.abs(phase - 0.05) * 6);
+      if (k <= 0.02) continue;
+      ctx.save();
+      ctx.globalAlpha = 0.5 * k;
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w * (0.9 + 0.5 * k), s.h * (0.9 + 0.5 * k), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (deathMarks && deathMarks.length) {
+      const bNow = S.beat;
+      for (const m of deathMarks) {
+        const ahead = m.beat - bNow;
+        if (ahead < 0.5 || ahead > 6) continue;
+        const sx = m.beat * CONFIG.pixelsPerBeat - cameraX;
+        if (sx < -30 || sx > v.ws + 30) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.30 * clamp(1 - ahead / 6, 0, 1);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.6;
+        const yy = v.groundY - 12;
+        ctx.beginPath(); ctx.moveTo(sx - 5, yy - 5); ctx.lineTo(sx + 5, yy + 5);
+        ctx.moveTo(sx + 5, yy - 5); ctx.lineTo(sx - 5, yy + 5); ctx.stroke();
+        if ((m.n || 1) > 1) {
+          ctx.globalAlpha *= 0.9;
+          ctx.fillStyle = '#ef4444';
+          ctx.font = '700 8px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('×' + m.n, sx, yy - 10);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  /* ---------- 13. ФИНИШ (идея 20, усиленная) ---------- */
+  function drawFinishGates(v) {
+    if (!isMed() || !(isRunning || paused)) return;
+    if (!levelLength || levelLength <= 0) return;
+    const ppb = CONFIG.pixelsPerBeat;
+    const gxWorld = levelLength;
+    const dist = (gxWorld - player.x) / ppb;
+    if (dist > 12) return;
+    const x = gxWorld - cameraX;
+    if (x < -200 || x > v.ws + 400) return;
+    const k = clamp((12 - dist) / 12, 0, 1);
+    const botY = v.groundY;
+    ctx.save();
+    ctx.globalAlpha = 0.10 * k + 0.06 * S.pulse;
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (i - 3) * 0.16 + Math.sin(S.now * 0.6 + i) * 0.02;
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(x, botY);
+      ctx.lineTo(x + Math.cos(a) * botY * 1.5, botY + Math.sin(a) * botY * 1.5); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.85 * k;
+    ctx.fillStyle = '#0b1424'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+    ctx.fillRect(x - 62, 40, 14, botY - 40); ctx.strokeRect(x - 62, 40, 14, botY - 40);
+    ctx.fillRect(x + 48, 40, 14, botY - 40); ctx.strokeRect(x + 48, 40, 14, botY - 40);
+    ctx.fillStyle = 'rgba(11,20,36,.85)';
+    ctx.fillRect(x - 62, 30, 124, 44);
+    ctx.strokeRect(x - 62, 30, 124, 44);
+    ctx.globalAlpha = k;
+    ctx.fillStyle = '#fbbf24';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 15px system-ui, sans-serif';
+    ctx.fillText('ФИНИШ', x, 52);
+    ctx.globalAlpha = 0.5 * k;
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 12; i++) {
+      if (i % 2) continue;
+      ctx.fillRect(x - 55, 84 + i * 6, 110, 6);
+    }
+    ctx.restore();
+  }
+
+  function gradeFor() {
+    const deaths = Math.max(0, attempts - 1);
+    const secrets = (collectedSecrets && collectedSecrets.size) || 0;
+    let score = 100 - deaths * 6 - Math.max(0, 10 - S.maxComboEver) * 1.0
+      + secrets * 4 + Math.min(10, Math.floor((rhythmScore || 0) / 50));
+    score = clamp(Math.round(score), 0, 100);
+    let g = 'D';
+    if (score >= 90) g = 'S'; else if (score >= 78) g = 'A';
+    else if (score >= 62) g = 'B'; else if (score >= 45) g = 'C';
+    return { score: score, grade: g, deaths: deaths, secrets: secrets, combo: S.maxComboEver };
+  }
+
+  function buildFinishPanel(res) {
+    const card = document.querySelector('#finish-overlay .finish-card');
+    if (!card) return false;
+    let box = document.getElementById('wow-finish');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'wow-finish';
+      box.style.cssText = 'margin:6px 0 16px;padding:12px 12px 10px;border-radius:14px;' +
+        'background:rgba(8,16,30,.72);border:1px solid rgba(251,191,36,.35);text-align:left;';
+      const stars = document.getElementById('finish-stars');
+      if (stars && stars.parentNode) stars.parentNode.insertBefore(box, stars.nextSibling);
+      else card.insertBefore(box, card.firstChild);
+    }
+    const gcol = res.grade === 'S' ? '#fbbf24' : res.grade === 'A' ? '#34d399'
+      : res.grade === 'B' ? '#60a5fa' : res.grade === 'C' ? '#a78bfa' : '#94a3b8';
+    const clean = res.deaths <= 0;
+    box.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">' +
+      '<div style="width:54px;height:54px;border-radius:14px;display:grid;place-items:center;' +
+      'font:900 30px/1 system-ui;color:' + gcol + ';background:rgba(0,0,0,.35);' +
+      'border:2px solid ' + gcol + ';box-shadow:0 0 18px ' + gcol + '55">' + res.grade + '</div>' +
+      '<div style="flex:1"><div style="font:800 13px/1.2 system-ui;color:#e6eef7;letter-spacing:.4px">' +
+      (clean ? 'ЧИСТЫЙ ЗАБЕГ' : 'ОЦЕНКА ЗАБЕГА') + '</div>' +
+      '<div style="font:600 11px/1.4 system-ui;color:#94a3b8;margin-top:3px">' +
+      res.score + ' / 100 · попыток ' + attempts + ' · комбо ×' + res.combo + '</div></div></div>' +
+      '<canvas id="wow-route" width="520" height="88" style="width:100%;height:44px;display:block;' +
+      'border-radius:8px;background:rgba(0,0,0,.28)"></canvas>' +
+      '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+      '<span style="font:700 10px/1 system-ui;color:#94a3b8;padding:4px 8px;border-radius:999px;' +
+      'border:1px solid rgba(148,163,184,.3)">СЕКРЕТЫ ' + res.secrets + '</span>' +
+      '<span style="font:700 10px/1 system-ui;color:#94a3b8;padding:4px 8px;border-radius:999px;' +
+      'border:1px solid rgba(148,163,184,.3)">СМЕРТИ ' + res.deaths + '</span>' +
+      '<span style="font:700 10px/1 system-ui;color:' + gcol + ';padding:4px 8px;border-radius:999px;' +
+      'border:1px solid ' + gcol + '66">РИТМ ' + (rhythmScore || 0) + '</span>' +
+      '</div>';
+    const rc = document.getElementById('wow-route');
+    if (rc) {
+      const g2 = rc.getContext('2d');
+      const w = rc.width, h = rc.height;
+      g2.clearRect(0, 0, w, h);
+      g2.strokeStyle = '#334155'; g2.lineWidth = 2;
+      g2.beginPath(); g2.moveTo(8, h / 2); g2.lineTo(w - 8, h / 2); g2.stroke();
+      g2.strokeStyle = gcol; g2.lineWidth = 3;
+      g2.beginPath(); g2.moveTo(8, h / 2); g2.lineTo(w - 8, h / 2); g2.stroke();
+      const total = Math.max(1, levelLength);
+      for (const m of (deathMarks || [])) {
+        const x = 8 + (w - 16) * clamp((m.beat * CONFIG.pixelsPerBeat) / total, 0, 1);
+        g2.strokeStyle = '#ef4444'; g2.lineWidth = 2;
+        g2.beginPath(); g2.moveTo(x, h / 2 - 12); g2.lineTo(x, h / 2 + 12); g2.stroke();
+      }
+      g2.fillStyle = '#ffffff';
+      g2.beginPath(); g2.arc(w - 8, h / 2, 4, 0, Math.PI * 2); g2.fill();
+    }
+    return true;
+  }
+
+  function confettiBurst(n) {
+    for (let i = 0; i < n; i++) {
+      S.confetti.push({
+        x: rnd(0.15, 0.85) * W, y: rnd(-40, -5),
+        vx: rnd(-90, 90), vy: rnd(60, 260),
+        rot: rnd(0, 6.28), vr: rnd(-6, 6),
+        w: rnd(4, 9), h: rnd(8, 16),
+        col: ['#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#a78bfa', '#ffffff'][i % 6],
+        life: rnd(1.6, 2.8), born: S.now
+      });
+    }
+    if (S.confetti.length > 260) S.confetti.splice(0, S.confetti.length - 260);
+  }
+
+  function drawConfetti(dt) {
+    if (!S.confetti.length) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = S.confetti.length - 1; i >= 0; i--) {
+      const p = S.confetti[i];
+      const age = S.now - p.born;
+      if (age > p.life) { S.confetti.splice(i, 1); continue; }
+      p.vy += 520 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha = clamp(1 - age / p.life, 0, 1);
+      ctx.fillStyle = p.col;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 14. Хуки на события игры ---------- */
+  function hook(name, after) {
+    const orig = window[name];
+    if (typeof orig !== 'function') return false;
+    window[name] = function () {
+      const r = orig.apply(this, arguments);
+      try { after.apply(this, arguments); } catch (e) { /* эффект не должен ломать игру */ }
+      return r;
+    };
+    return true;
+  }
+
+  hook('die', function (reason) {
+    try {
+      const v = vinfo();
+      S.deathAt = S.now;
+      S.deathSX = player.x - cameraX + player.w / 2;
+      S.deathSY = v.groundY - player.y - player.h / 2;
+      S.impact.push({ x: S.deathSX, y: S.deathSY, t0: S.now, col: '#ff4d4d', r: 22 });
+      if (S.impact.length > 8) S.impact.shift();
+      S.combo = 0;
+    } catch (e) {}
+  });
+
+  hook('setMode', function (mode) {
+    try {
+      let best = null, bd = 1e9;
+      for (const o of level) {
+        if (o.type !== 'portal') continue;
+        const d = Math.abs(o.x - player.x);
+        if (d < bd) { bd = d; best = o; }
+      }
+      if (best && bd < 260) portalBurst(best);
+    } catch (e) {}
+  });
+
+  hook('flashRhythm', function (text, color) {
+    try {
+      S.callouts.push({ text: text, col: color || '#ffffff', t0: S.now });
+      if (S.callouts.length > 6) S.callouts.shift();
+    } catch (e) {}
+  });
+
+  hook('showFinishOverlay', function () {
+    try {
+      if (S.now - S.finishAt < 1.0) return;
+      S.finishAt = S.now;
+      const res = gradeFor();
+      S.grade = res;
+      buildFinishPanel(res);
+      confettiBurst(reduceMotion ? 40 : 110);
+      S.impact.push({ x: W / 2, y: H * 0.4, t0: S.now, col: '#fbbf24', r: 60 });
+    } catch (e) {}
+  });
+
+  /* ---------- 15. Настройки ---------- */
+  const reduceMotion = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || false;
+
+  function buildSettings() {
+    const set = document.getElementById('settings');
+    if (!set || document.getElementById('wow-rows')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'wow-rows';
+    wrap.style.cssText = 'border-top:1px solid rgba(96,165,250,.25);margin-top:8px;padding-top:8px';
+    wrap.innerHTML =
+      '<div class="row"><label for="wow-master"><svg class="ic sm"><use href="#i-pulse"/></svg> Визуал WOW</label>' +
+      '<input id="wow-master" type="checkbox"' + (opt.master ? ' checked' : '') + '></div>' +
+      '<div class="row"><label for="wow-assist"><svg class="ic sm"><use href="#i-target"/></svg> Помощь: контуры и траектория</label>' +
+      '<input id="wow-assist" type="checkbox"' + (opt.assist ? ' checked' : '') + '></div>' +
+      '<div class="row"><label for="wow-post"><svg class="ic sm"><use href="#i-chip"/></svg> Пост-эффекты (скорость, зерно)</label>' +
+      '<input id="wow-post" type="checkbox"' + (opt.post ? ' checked' : '') + '></div>';
+    const status = document.getElementById('music-status');
+    if (status && status.parentNode) status.parentNode.insertBefore(wrap, status);
+    else set.appendChild(wrap);
+    const bind = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        opt[key] = !!el.checked; saveOpt();
+      });
+    };
+    bind('wow-master', 'master');
+    bind('wow-assist', 'assist');
+    bind('wow-post', 'post');
+  }
+  buildSettings();
+  window.addEventListener('load', buildSettings);
+
+  /* ---------- 16. Кадр ---------- */
+  S.now = 0;
+  S.lastFrame = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const dt = clamp(((ts - S.lastFrame) / 1000) || 0.016, 0, 0.05);
+    S.lastFrame = ts;
+    if (!paused) S.now += dt;
+    S.frames++;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (S.confetti.length) drawConfetti(dt);
+    if (!opt.master) return;
+
+    const menu = document.getElementById('ring-menu');
+    const menuOpen = !!(menu && !menu.hidden);
+    const live = (isRunning || paused) && !menuOpen;
+    if (!live) return;
+    if (!player || !player.alive && isRunning) {
+      // во время паузы смерти рисуем только импакты
+      const v0 = vinfo();
+      applyWorld(v0);
+      drawImpacts(v0);
+      return;
+    }
+
+    const v = vinfo();
+    beatPulseNow();
+    detectCheckpoint(v);
+    const loc = getLocationForX(player.x);
+    applyWorld(v);
+    drawCritters(v, loc);
+    drawPortals(v);
+    drawPulse(v);
+    drawGhost(v);
+    drawCheckpoints(v);
+    drawFinishGates(v);
+    drawImpacts(v);
+    drawCombo(v);
+    drawCallouts(v);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (isRunning) drawPost(v);
+    // сброс серии на респауне
+    if (player.alive && !S.wasAlive) {
+      if (S.rituals.length) {
+        const r = S.rituals[S.rituals.length - 1];
+        r.t0 = Math.min(r.t0, S.now);
+      }
+    }
+    S.wasAlive = player.alive;
+  }
+
+  buildPostAssets();
+  window.addEventListener('resize', function () { buildPostAssets(); }, { passive: true });
+  requestAnimationFrame(frame);
+
+  /* ---------- 17. Публичный API для отладки ---------- */
+  window.GD_WOW = {
+    opt: opt,
+    state: S,
+    grade: gradeFor,
+    buildFinishPanel: buildFinishPanel,
+    on: function (k, v) { opt[k] = v; saveOpt(); }
+  };
+})();
+</script>
 </body>
 </html>
