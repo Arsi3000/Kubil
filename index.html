@@ -57,6 +57,11 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 .hud-btn:hover { background: color-mix(in srgb, var(--loc-accent) 45%, transparent); border-color: var(--loc-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--loc-accent) 55%, transparent); }
 .hud-btn:active { transform: scale(.92); }
 .hud-btn:disabled { opacity: .4; cursor: not-allowed; }
+/* D6: WCAG-цели касания 44×44 на тач-устройствах. */
+@media (pointer:coarse){
+  .hud-btn, #mode-indicator { width:44px; height:44px; min-width:44px; min-height:44px; flex-basis:44px; }
+  #hud-frame { gap:6px; }
+}
 .hud-btn.muted { background: rgba(148,163,184,.16); border-color: rgba(148,163,184,.35); color: #94a3b8; }
 /* Тонкий разделитель между «игровыми» кнопками и прочими */
 .hud-sep { flex: 0 0 1px; align-self: stretch; margin: 8px 2px;
@@ -405,6 +410,22 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   -webkit-text-fill-color:transparent;margin-bottom:6px}
 .finish-sub{font-size:13px;color:#9fb3c8;margin-bottom:10px}
 .finish-stars{font-size:30px;letter-spacing:6px;color:#fbbf24;text-shadow:0 0 14px rgba(251,191,36,.55);margin-bottom:18px}
+/* Аудит волны 1: крупная оценка, платина и строки статистики на финише. */
+.finish-grade{font:800 56px/1 system-ui,sans-serif;letter-spacing:2px;margin:2px 0 6px;
+  color:#e8f0fb;text-shadow:0 0 24px rgba(96,165,250,.45)}
+.finish-grade[data-grade="S"]{color:#fbbf24;text-shadow:0 0 26px rgba(251,191,36,.7)}
+.finish-grade[data-grade="A"]{color:#a3e635}
+.finish-grade[data-grade="B"]{color:#60a5fa}
+.finish-grade[data-grade="C"]{color:#c4b5fd}
+.finish-grade[data-grade="D"]{color:#94a3b8}
+.finish-delta{font:600 12px/1.4 system-ui,sans-serif;color:#34d399;margin-bottom:12px}
+.finish-stats{display:grid;gap:4px;margin:0 0 16px;font:500 12px/1.4 ui-monospace,monospace;color:#9fb3c8}
+.finish-stars.is-platinum{color:#e6f7ff;text-shadow:0 0 18px rgba(34,211,238,.9),0 0 34px rgba(34,211,238,.5)}
+/* Аудит фича 4: точки смертей на полосе прогресса. */
+#level-progress-deaths{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.death-dot{position:absolute;top:50%;width:4px;height:4px;border-radius:50%;
+  background:#f87171;transform:translate(-50%,-50%);box-shadow:0 0 4px rgba(248,113,113,.9)}
+.death-dot.is-hot{width:7px;height:7px;background:#fbbf24;box-shadow:0 0 8px rgba(251,191,36,.95)}
 .finish-actions{display:flex;flex-direction:column;gap:10px}
 .finish-actions button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
   padding:12px 16px;font-size:15px;font-weight:700;color:#04203a;border:none;border-radius:12px;cursor:pointer;
@@ -1040,6 +1061,7 @@ input[type=checkbox]:checked::after{background:#fff}
     <div id="level-progress-track">
         <div id="level-progress-fill"></div>
         <div id="level-progress-runner"></div>
+        <div id="level-progress-deaths"></div>
     </div>
     <span id="level-progress-text">0%</span>
 </div>
@@ -1116,7 +1138,14 @@ input[type=checkbox]:checked::after{background:#fff}
         <div class="finish-badge"><svg class="ic"><use href="#i-flag"/></svg></div>
         <div class="finish-title">Уровень пройден!</div>
         <div class="finish-sub" id="finish-sub">Финиш · попыток: <span id="finish-attempts">0</span></div>
+        <div class="finish-grade" id="finish-grade" data-grade="D">D</div>
         <div class="finish-stars" id="finish-stars">★☆☆☆☆</div>
+        <div class="finish-delta" id="finish-delta"></div>
+        <div class="finish-stats">
+            <span id="finish-stat-rhythm">Ритм: ×1 · 0 очков</span>
+            <span id="finish-stat-secrets">Секреты: 0/0</span>
+            <span id="finish-stat-time">Время: —</span>
+        </div>
         <div class="finish-actions">
             <button id="finish-replay"><svg class="ic sm"><use href="#i-restart"/></svg> Ещё раз</button>
             <button id="finish-next"><svg class="ic sm"><use href="#i-star"/></svg> Повысить уровень</button>
@@ -1141,6 +1170,9 @@ body.gd-running #run-hud{opacity:1}
 #run-edge{position:absolute;top:0;left:0;right:0;height:3px;background:rgba(6,12,22,.85)}
 #run-edge-fill{height:100%;width:0;background:linear-gradient(90deg,#84cc16,#bef264);
   box-shadow:0 0 10px rgba(163,230,53,.75);transition:width .1s linear}
+/* D5: в забеге кольцо в правом нижнем углу — только индикатор, чтобы
+   тап пальцем в зоне хвата не открывал паузу вместо прыжка. */
+body.gd-running:not(.gd-paused) #run-ring{pointer-events:none}
 #run-chips{position:absolute;top:calc(10px + env(safe-area-inset-top));
   left:calc(12px + env(safe-area-inset-left));display:flex;gap:8px;
   transition:opacity .2s ease}
@@ -1201,6 +1233,12 @@ body.gd-paused #run-ring:hover,body.gd-paused #run-ring:focus-visible{opacity:1}
   :root{--rh-r:72px}
   #run-chips{top:calc(6px + env(safe-area-inset-top))}
 }
+/* D4: чипы HUD сверху слева, отладочная панель — ниже, без пересечения. */
+body.gd-running #ui{top:calc(52px + env(safe-area-inset-top)) !important}
+/* D1: подложки, которые меню обязано показывать поверх себя (z ≤ 60 не меняем). */
+body.rm-open #settings,
+body.rm-open #volume-popover,
+body.rm-open #replay-panel{z-index:65}
 @media (prefers-reduced-motion:reduce){
   #run-hud,#run-edge-fill,#run-ring,#run-ring .ring-arc{transition:none !important}
 }
@@ -1215,8 +1253,14 @@ body.gd-running #ui:hover { opacity: 1; }
   body.gd-running #hud-frame #hud-editor-btn,
   body.gd-running #hud-frame #replay-btn { display: none; }
 }
+/* D6: на тач-экранах кнопки остаются ≥44px даже при масштабировании. */
+@media (max-width: 560px) and (pointer:coarse){
+  body.gd-running #hud-frame .hud-btn,
+  body.gd-running #hud-frame #mode-indicator { width:44px; height:44px; min-width:44px; min-height:44px; flex-basis:44px; }
+}
 /* P13: убрать вторую полосу прогресса */
-body.gd-running #level-progress { opacity: 0; pointer-events: none; }
+/* Аудит фича 4: полоса теперь показывает точки смертей — оставляем её видимой. */
+body.gd-running #level-progress { opacity: .9; pointer-events: none; }
 </style>
 
 <div id="run-hud" aria-live="off">
@@ -2284,6 +2328,10 @@ function updateRhythmHUD() {
     }
 }
 function resetRhythm() { rhythmCombo = 0; rhythmScore = 0; lastScoredBeat = -1; updateRhythmHUD(); }
+function rhythmMultiplierValue() { return rhythmMultiplier(); }
+function rhythmScoreValue() {
+    return Math.round((rhythmScore || 0) * rhythmMultiplier());
+}
 function scoreRhythm() {
     if (!isRunning || !music.isPlaying) return;
     const b = music.getBeatFloat();
@@ -2362,6 +2410,24 @@ const DEATH_MARK_MAX = 40;
 let deathMarks = [];
 function addDeathMark(reason) {
     const beat = music.getBeatFloat();
+    //Аудит фича 4: запоминаем бит каждой смерти в gd_progress level.deaths.
+    try {
+        if (typeof currentLevelIdx !== 'undefined' && typeof GD_LEVELS !== 'undefined') {
+            const l = GD_LEVELS[currentLevelIdx];
+            if (l && typeof getLevelProgress === 'function') {
+                const pr = getLevelProgress(l.id);
+                const list = Array.isArray(pr.deaths) ? pr.deaths.slice() : [];
+                list.push(Math.round(beat * 2) / 2);
+                pr.deaths = list.slice(-40);
+                // точечная запись: только deaths, без перезаписи остальных полей
+                if (typeof saveProgress === 'function' && typeof loadProgress === 'function') {
+                    const all = loadProgress();
+                    all[l.id] = Object.assign({}, all[l.id] || {}, { deaths: pr.deaths });
+                    saveProgress(all);
+                }
+            }
+        }
+    } catch (e) {}
     if (music.ctx && !isNaN(music.ctx.currentTime)) {
         const last = deathMarks[deathMarks.length - 1];
         if (last && Math.abs(last.beat - beat) < 0.05 && last.reason === reason) {
@@ -2395,11 +2461,68 @@ function drawDeathMarks(groundY, camX) {
 function showFinishOverlay() {
     if (!finishOverlay) return;
     if (finishAttemptsEl) finishAttemptsEl.textContent = attempts;
-    const stars = Math.max(1, 5 - Math.max(0, attempts - 1));
-    if (finishStarsEl) finishStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+    const run = (typeof gdCollectRunStats === 'function') ? gdCollectRunStats() : {};
+    //Аудит фичи 2/12: звёзды за умение, платина — отдельный цвет и звук.
+    if (finishStarsEl) {
+        const stars = Math.max(1, Math.min(5, run.stars || 1));
+        finishStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+        finishStarsEl.classList.toggle('is-platinum', !!run.platinum);
+    }
+    if (typeof document !== 'undefined') {
+        const gradeEl = document.getElementById('finish-grade');
+        if (gradeEl) { gradeEl.textContent = run.grade || 'D'; gradeEl.dataset.grade = run.grade || 'D'; }
+        const deltaEl = document.getElementById('finish-delta');
+        if (deltaEl) {
+            const d = window.__gdFinishDelta || {};
+            const gain = Math.max(0, 100 - (Number(d.best) || 0));
+            const less = Math.max(0, (Number(d.deaths) || 0) - (run.deaths || 0));
+            deltaEl.textContent = [gain ? '+' + Math.round(gain) + '% к рекорду' : 'новый рекорд',
+                                    less ? '−' + less + ' смертей' : ''].filter(Boolean).join(' · ');
+        }
+        const rs = document.getElementById('finish-stat-rhythm');
+        if (rs) rs.textContent = 'Ритм: ×' + (run.mult || 1) + ' · ' + (run.score || 0) + ' очков';
+        const ss = document.getElementById('finish-stat-secrets');
+        if (ss) ss.textContent = 'Секреты: ' + (run.secretsFound || 0) + '/' + (run.secretsTotal || 0);
+        const ts = document.getElementById('finish-stat-time');
+        if (ts) ts.textContent = 'Время: ' + (run.beats ? Math.round(run.beats) + ' битов' : '—');
+    }
     finishOverlay.classList.add('show');
     if (typeof routeBot !== 'undefined' && routeBot.active) routeBot.finish();
     if (finishNextBtn) finishNextBtn.focus();
+}
+
+//Аудит волны 1: одна точка расчёта оценки, звёзд, счёта и платины.
+//Используется и на финише, и при записи в gd_progress.
+function gdCollectRunStats() {
+    const deaths = Math.max(0, attempts - 1);
+    const secretsTotal = (typeof currentLevelData !== 'undefined' && currentLevelData &&
+                          Array.isArray(currentLevelData.objects))
+        ? currentLevelData.objects.filter(o => o.type === 'secret').length : 0;
+    const secretsFound = (typeof collectedSecrets !== 'undefined' && collectedSecrets) ? collectedSecrets.size : 0;
+    const mult = (typeof rhythmMultiplierValue === 'function') ? rhythmMultiplierValue() : 1;
+    const score = (typeof rhythmScoreValue === 'function') ? rhythmScoreValue() : 0;
+    const beats = (typeof music !== 'undefined' && music && typeof music.getBeatFloat === 'function')
+        ? Math.max(0, music.getBeatFloat()) : 0;
+    // Фича 2: ★1 пройти, ★2 ≤5 попыток, ★3 все секреты, ★4 платина (0 смертей).
+    const platinum = deaths === 0;
+    let stars = 1;
+    if (attempts <= 5 || platinum) stars = 2;
+    if (secretsTotal > 0 && secretsFound >= secretsTotal) stars = 3;
+    if (platinum) stars = 4;
+    stars = Math.max(1, Math.min(4, stars));
+    // Фича 1: S — 0 смертей и комбо ≥12; дальше — по убыванию.
+    let grade = 'D';
+    if (deaths === 0 && (typeof rhythmCombo !== 'undefined' ? rhythmCombo : 0) >= 12) grade = 'S';
+    else if (deaths === 0) grade = 'A';
+    else if (deaths <= 3 && secretsFound >= secretsTotal && secretsTotal > 0) grade = 'A';
+    else if (deaths <= 6) grade = 'B';
+    else if (deaths <= 12) grade = 'C';
+    return {
+        deaths, stars, platinum, grade, score, mult, beats,
+        secretsFound, secretsTotal,
+        secrets: (typeof collectedSecrets !== 'undefined' && collectedSecrets) ? Array.from(collectedSecrets) : [],
+        cleanSections: 0
+    };
 }
 function hideFinishOverlay() {
     if (finishOverlay) finishOverlay.classList.remove('show');
@@ -2422,7 +2545,33 @@ const levelProgressTrack = document.getElementById('level-progress-track');
 const levelProgressFill = document.getElementById('level-progress-fill');
 const levelProgressRunner = document.getElementById('level-progress-runner');
 const levelProgressText = document.getElementById('level-progress-text');
+const levelProgressDeaths = document.getElementById('level-progress-deaths');
 let lastLevelProgress = -1;
+// Показываем прошлые смерти точками на полосе; >2 на одном бите — горячая.
+function paintDeathDots() {
+    if (!levelProgressDeaths) return;
+    let beats = [];
+    try {
+        if (typeof currentLevelIdx !== 'undefined' && typeof GD_LEVELS !== 'undefined' &&
+            typeof getLevelProgress === 'function') {
+            const l = GD_LEVELS[currentLevelIdx];
+            const pr = l ? getLevelProgress(l.id) : null;
+            if (pr && Array.isArray(pr.deaths)) beats = pr.deaths;
+        }
+    } catch (e) {}
+    const total = (typeof levelLength !== 'undefined' && levelLength > 0)
+        ? levelLength : (typeof CONFIG !== 'undefined' ? CONFIG.pixelsPerBeat * 150 : 0);
+    const counts = new Map();
+    beats.forEach(b => {
+        const beat = Math.max(0, Math.min(total, Number(b) || 0));
+        counts.set(beat, (counts.get(beat) || 0) + 1);
+    });
+    levelProgressDeaths.innerHTML = Array.from(counts.entries()).map(([beat, n]) => {
+        const pct = total > 0 ? (beat / total) * 100 : 0;
+        return '<span class="death-dot' + (n >= 3 ? ' is-hot' : '') +
+               '" style="left:' + pct.toFixed(2) + '%"></span>';
+    }).join('');
+}
 function setLevelProgress(percent) {
     const p = Math.max(0, Math.min(100, Math.round(percent)));
     if (p === lastLevelProgress) return;
@@ -2431,6 +2580,7 @@ function setLevelProgress(percent) {
     if (levelProgressRunner) levelProgressRunner.style.left = p + '%';
     if (levelProgressText) levelProgressText.textContent = p + '%';
     if (levelProgressTrack) levelProgressTrack.setAttribute('aria-valuenow', String(p));
+    paintDeathDots();
 }
 
 // ============================================================
@@ -11629,7 +11779,7 @@ requestAnimationFrame(gameLoop);
 console.log('[Merged] ready: cube/ship/ball + музыка + редактор + локации ПУСТЫЕЯ / ЛЕС / MILITARY BASE / SCHOOL. __levelAPI доступен.');
 
 // ---------- ПЛАН 2 / БЛОК E: три уровня, прогресс, экран выбора ----------
-// Хранилище — localStorage 'gd_progress' = { levelId: { done, best, attempts } }.
+// Хранилище — localStorage 'gd_progress' v2 = { v:2, levels:{...}, meta:{...} }.
 // Уровни 2 и 3 собираются процедурно из генератора с разными профилями сложности,
 // чтобы не держать в коде три раза по 150 бит объектов.
 
@@ -11642,24 +11792,66 @@ const GD_LEVELS = [
 ];
 
 function loadProgress() {
+    let p = {};
     try {
-        const raw = JSON.parse(localStorage.getItem(GD_PROGRESS_KEY) || '{}');
-        return raw && typeof raw === 'object' ? raw : {};
-    } catch (e) { return {}; }
+        p = JSON.parse(localStorage.getItem(GD_PROGRESS_KEY) || '{}') || {};
+    } catch (e) { p = {}; }
+    if (!p || typeof p !== 'object') p = {};
+    // Аудит §17: один раз мигрируем старый плоский формат без потерь.
+    if (p.v === 2 && p.levels && typeof p.levels === 'object') return p.levels;
+    const levels = {};
+    for (const k of Object.keys(p)) {
+        if (k === 'v' || k === 'meta') continue;
+        const o = p[k] || {};
+        levels[k] = {
+            done: !!o.done, best: o.best || 0, attempts: o.attempts || 0,
+            grade: null, stars: o.done ? 1 : 0, platinum: false, score: 0,
+            deaths: [], secrets: [], cleanSections: 0
+        };
+    }
+    try { localStorage.setItem(GD_PROGRESS_KEY, JSON.stringify({ v: 2, levels, meta: {} })); } catch (e) {}
+    return levels;
 }
 function saveProgress(p) {
-    try { localStorage.setItem(GD_PROGRESS_KEY, JSON.stringify(p)); } catch (e) {}
+    try { localStorage.setItem(GD_PROGRESS_KEY, JSON.stringify({ v: 2, levels: p, meta: getProgressMeta() })); } catch (e) {}
 }
 function getLevelProgress(levelId) {
     const p = loadProgress();
-    return p[levelId] || { done: false, best: 0, attempts: 0 };
+    return p[levelId] || { done: false, best: 0, attempts: 0, grade: null, stars: 0, platinum: false,
+                           score: 0, deaths: [], secrets: [], cleanSections: 0 };
 }
-function recordLevelResult(levelId, { done, progress, attempts }) {
+function getProgressMeta() {
+    const all = loadProgress();
+    try {
+        const raw = JSON.parse(localStorage.getItem(GD_PROGRESS_KEY) || '{}');
+        if (raw && raw.v === 2 && raw.meta && typeof raw.meta === 'object') return raw.meta;
+    } catch (e) {}
+    return {};
+}
+function recordLevelResult(levelId, { done, progress, attempts, grade, stars, platinum, score, deaths, secrets, cleanSections }) {
     const all = loadProgress();
     const cur = all[levelId] || { done: false, best: 0, attempts: 0 };
     cur.done = cur.done || !!done;
     cur.best = Math.max(cur.best || 0, Math.round(progress || 0));
     cur.attempts = Math.max(cur.attempts || 0, attempts || 0);
+    // Аудит §17: награды не понижаем — только лучшее из двух.
+    if (grade) {
+        const order = { D:1, C:2, B:3, A:4, S:5 };
+        if (!cur.grade || (order[grade] || 0) > (order[cur.grade] || 0)) cur.grade = grade;
+    }
+    if (typeof stars === 'number') cur.stars = Math.max(cur.stars || 0, Math.round(stars));
+    if (platinum) cur.platinum = true;
+    if (typeof score === 'number') cur.score = Math.max(cur.score || 0, Math.round(score));
+    if (Array.isArray(deaths) && deaths.length) {
+        const prev = Array.isArray(cur.deaths) ? cur.deaths : [];
+        cur.deaths = prev.concat(deaths).slice(-40);
+    }
+    if (Array.isArray(secrets) && secrets.length) {
+        const have = new Set(Array.isArray(cur.secrets) ? cur.secrets : []);
+        secrets.forEach(x => have.add(x));
+        cur.secrets = Array.from(have);
+    }
+    if (typeof cleanSections === 'number') cur.cleanSections = Math.max(cur.cleanSections || 0, Math.round(cleanSections));
     all[levelId] = cur;
     saveProgress(all);
     return cur;
@@ -11920,7 +12112,7 @@ function renderLevelSelect() {
             <span class="lv-name">${l.name}</span>
             <span class="lv-sub">${l.subtitle}</span>
             <span class="lv-diff">${l.diff}</span>
-            <span class="lv-state">${p.done ? '✔ пройден · лучший ' + p.best + '%' : locked ? '🔒 закрыт' : p.best ? 'лучший ' + p.best + '%' : 'не начат'}</span>
+            <span class="lv-state">${p.done ? '✔ ' + ('★'.repeat(p.stars || 1)) + '☆'.repeat(Math.max(0, 4 - (p.stars || 1))) + (p.platinum ? ' ⁂' : '') + ' · ' + p.best + '%' : locked ? '🔒 закрыт' : p.best ? 'лучший ' + p.best + '%' : 'не начат'}</span>
         </button>`;
     }).join('');
     box.querySelectorAll('.level-card').forEach(btn => {
@@ -11961,7 +12153,22 @@ function initLevelSelect() {
         }
         const l = GD_LEVELS[currentLevelIdx];
         if (l) {
-            recordLevelResult(l.id, { done: true, progress: 100, attempts });
+            //Аудит: оценка/звёзды считаются один раз и пишутся в gd_progress v2.
+            const run = (typeof gdCollectRunStats === 'function') ? gdCollectRunStats() : {};
+            // Демпа для финишного экрана: дельта к прошлому рекорду.
+            const prev = getLevelProgress(l.id);
+            window.__gdFinishDelta = { best: prev.best || 0, deaths: (run.deaths || 0) };
+            if (run.deaths === 0 && Array.isArray(prev.deaths) && prev.deaths.length) {
+                const all = loadProgress();
+                all[l.id] = Object.assign({}, all[l.id] || {}, { deaths: [] });
+                saveProgress(all);
+            }
+            recordLevelResult(l.id, {
+                done: true, progress: 100, attempts,
+                grade: run.grade, stars: run.stars, platinum: run.platinum,
+                score: run.score, deaths: run.deaths, secrets: run.secrets,
+                cleanSections: run.cleanSections
+            });
             if (window.__ringMenu) window.__ringMenu.render();
         }
         // Ограничиваем доступ к следующему уровню, пока не пройден текущий.
@@ -12149,6 +12356,21 @@ initMenuStage10();
   let isOpen = false;
   let busy = false;
   let swipe = null;
+  // D3: запоминаем элемент, который открыл меню, чтобы вернуть фокус.
+  let lastFocused = null;
+  function bgInert(on) {
+    [$('ui'), $('hud-frame'), $('start-btn')].forEach((el) => {
+      if (!el) return;
+      try { el.inert = on; } catch (e) {}
+      if (on) el.setAttribute('aria-hidden', 'true');
+      else el.removeAttribute('aria-hidden');
+    });
+  }
+  function syncIdxFromGame() {
+    if (typeof currentLevelIdx === 'number' && currentLevelIdx >= 0 && currentLevelIdx < levels.length) {
+      idx = currentLevelIdx;
+    }
+  }
 
   const levels = (typeof GD_LEVELS !== 'undefined' && GD_LEVELS.length)
     ? GD_LEVELS
@@ -12180,6 +12402,8 @@ initMenuStage10();
       l.subtitle || '',
       l.bpm ? l.bpm + ' BPM' : '',
       l.diff || '',
+      p.done ? ('★'.repeat(p.stars || 1)) + '☆'.repeat(Math.max(0, 4 - (p.stars || 1))) +
+               (p.grade ? ' · ' + p.grade : '') + (p.platinum ? ' ⁂' : '') : '',
       p.attempts ? 'попыток: ' + p.attempts : ''
     ].filter(Boolean).join(' · ');
 
@@ -12211,9 +12435,9 @@ initMenuStage10();
     }
 
     dotsEl.innerHTML = levels.map((x, i) =>
-      '<button type="button" role="tab" class="rm-dot' +
+      '<button type="button" class="rm-dot' +
       (i === idx ? ' is-on' : '') + (unlocked(x.id) ? '' : ' is-locked') +
-      '" data-i="' + i + '" aria-selected="' + (i === idx ? 'true' : 'false') +
+      '" data-i="' + i + '" aria-pressed="' + (i === idx ? 'true' : 'false') +
       '" aria-label="' + (i + 1) + '. ' + (x.name || 'уровень') + '"></button>'
     ).join('');
   }
@@ -12235,6 +12459,10 @@ initMenuStage10();
     if (isOpen) return;
     isOpen = true;
     busy = false;
+    lastFocused = document.activeElement;
+    syncIdxFromGame();       // D2: карусель всегда показывает текущий уровень
+    document.body.classList.add('rm-open'); // D1: подложки поверх меню
+    bgInert(true);           // D3: фон не доступен для Tab и скринридера
     menu.hidden = false;
     menu.classList.remove('is-closing');
     menu.classList.add('is-open');
@@ -12245,11 +12473,16 @@ initMenuStage10();
   function closeMenu() {
     if (!isOpen) return;
     isOpen = false;
+    document.body.classList.remove('rm-open');
+    bgInert(false);
     menu.classList.remove('is-open');
     menu.classList.add('is-closing');
     window.setTimeout(() => {
       if (!isOpen) { menu.hidden = true; menu.classList.remove('is-closing'); }
     }, 200);
+    if (lastFocused && typeof lastFocused.focus === 'function') {
+      window.setTimeout(() => { try { lastFocused.focus({ preventScroll: true }); } catch (e) {} }, 210);
+    }
   }
 
   function nope() {
@@ -12314,6 +12547,14 @@ initMenuStage10();
   });
 
   menu.addEventListener('keydown', (e) => {
+    // D3: ловушка фокуса внутри модального меню.
+    if (e.key === 'Tab' && isOpen) {
+      const f = menu.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+    }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       swap(e.key === 'ArrowRight' ? 1 : -1);
@@ -12321,9 +12562,18 @@ initMenuStage10();
       // Escape в меню закрывает только подложки (настройки / выбор уровня)
       const box = document.getElementById('level-select');
       if (box && box.classList.contains('show')) { e.preventDefault(); box.classList.remove('show'); }
-      document.getElementById('settings')?.classList.remove('open');
+      const st = document.getElementById('settings');
+      if (st && st.classList.contains('open')) { e.preventDefault(); st.classList.remove('open'); }
+      else { e.preventDefault(); ring.focus({ preventScroll: true }); }
     }
   });
+
+  // D2: выбор карты в старом списке должен менять карусель, а не только карту.
+  document.getElementById('level-list')?.addEventListener('click', () => {
+    window.setTimeout(() => {
+      if (isOpen) { syncIdxFromGame(); render(); }
+    }, 0);
+  }, true);
 
   /* --- верхняя строка --- */
   function syncSound() {
