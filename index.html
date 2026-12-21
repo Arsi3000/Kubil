@@ -710,6 +710,76 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   #ring-menu,.rm-ring,.rm-ring::after,.rm-ring-prog,.rm-dock button,.rm-dot{
     animation:none !important;transition:none !important}
 }
+/* ================= [m:480] ЕДИНЫЙ СТИЛЬ КОЛЬЦА ДЛЯ ВНУТРИИГРОВЫХ ПАНЕЛЕЙ ================= */
+:root{
+  --gd-ring-cyan:#22d3ee; --gd-ring-blue:#60a5fa; --gd-ring-mint:#34d399;
+  --gd-ring-line:rgba(148,180,230,.18); --gd-ring-glass:rgba(9,16,30,.72);
+}
+/* Верхняя рамка: стеклянная пилюля с холодной обводкой, как у RING */
+#hud-frame{
+  border:1px solid rgba(148,180,230,.22);
+  background:linear-gradient(180deg,rgba(10,18,32,.78),rgba(8,15,28,.72));
+  box-shadow:0 10px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(12px) saturate(1.1)
+}
+#hud-frame::before,#hud-frame::after{display:none}
+.hud-btn,#mode-indicator{
+  border:1px solid rgba(148,180,230,.2);
+  background:rgba(10,18,32,.55);color:#cfe4f7;
+  transition:background .14s,border-color .14s,transform .1s,color .14s
+}
+.hud-btn:hover{background:rgba(96,165,250,.16);border-color:rgba(96,165,250,.45);
+  color:#e8f0fb;box-shadow:0 0 14px rgba(34,211,238,.22)}
+.hud-btn:active{transform:scale(.94)}
+.hud-btn.muted{color:#8b9bb0;background:rgba(148,163,184,.12);border-color:rgba(148,163,184,.28)}
+#mode-indicator{background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(96,165,250,.18));
+  border-color:rgba(34,211,238,.55);box-shadow:0 0 16px rgba(34,211,238,.35)}
+.mode-diamond{border-color:var(--gd-ring-cyan);color:#dff2ff}
+/* Поповер громкости — та же карточка */
+#volume-popover{background:rgba(9,16,30,.95);border:1px solid var(--gd-ring-line);
+  border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.5);backdrop-filter:blur(12px)}
+/* Панель паузы — компактные RING-пилюли */
+#pause-actions button{
+  background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 6px 24px rgba(34,211,238,.28),inset 0 1px 0 rgba(255,255,255,.35)
+}
+#pause-actions button:last-child{background:rgba(10,18,32,.65);color:#cfe4f7;border-color:var(--gd-ring-line)}
+/* Настройки — стеклянная карточка с фото-подложкой и RING-акцентами */
+#settings{
+  background:linear-gradient(180deg,rgba(8,16,30,.78),rgba(7,13,26,.7)),
+    url('https://arsi3000.github.io/Kubil/assets/photo-pustyea.jpg') center/cover no-repeat;
+  border:1px solid rgba(148,180,230,.22);
+  box-shadow:0 12px 36px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);
+  backdrop-filter:blur(14px) saturate(1.15);
+  position:absolute
+}
+#settings .set-head{color:var(--gd-ring-cyan);letter-spacing:2.4px}
+#settings button{
+  background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));
+  color:#04202a;border:1px solid rgba(255,255,255,.25);border-radius:10px
+}
+#settings select,#settings input[type=number]{
+  background:rgba(6,14,26,.9);border:1px solid var(--gd-ring-line);border-radius:10px;
+  color:#e8f0fb
+}
+/* Переключатели в стиле kleinf RING */
+input[type=checkbox]:checked{background:linear-gradient(90deg,var(--gd-ring-cyan),var(--gd-ring-blue));
+  border-color:var(--gd-ring-cyan);box-shadow:0 0 10px rgba(34,211,238,.35)}
+input[type=checkbox]:checked::after{background:#fff}
+/* Старт и финиш — те же пилюли, что и в меню/паузе */
+#start-btn{background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));
+  color:#04202a;border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 28px rgba(34,211,238,.4)}
+.finish-card{background:linear-gradient(180deg,rgba(10,20,36,.96),rgba(7,14,28,.96));
+  border:1px solid rgba(34,211,238,.32);border-radius:20px;
+  box-shadow:0 18px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
+.finish-actions button{background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(96,165,250,.18));
+  border:1px solid rgba(148,180,230,.28);border-radius:12px;color:#e8f0fb}
+.finish-actions button:hover{background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));color:#04202a}
+@media (prefers-reduced-motion:reduce){
+  #hud-frame,.hud-btn,#mode-indicator,#pause-actions button,#start-btn,.finish-actions button{
+    transition:none !important}
+}
 </style>
 </head>
 <body>
