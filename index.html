@@ -12008,6 +12008,20 @@ function kmPreviewObjects(levelId, count) {
     return out;
 }
 
+// Карта «имя уровня -> палитра локации» для миниатюры фото-фона.
+// Значения совпадают с LOCATION_PRESETS в 03-fx.js — фон карты тот же,
+// что игрок видит в забеге, просто в уменьшенном виде.
+const KM_LOC_BY_NAME = {
+    'ПУСТЫНЯ': { name:'ПУСТЫНЯ', skyTop:'#3a2a1a', skyBottom:'#6b4f2a', groundColor:'#8a6a3a', accent:'#e8c9a0' },
+    'ЛЕС':     { name:'ЛЕС',     skyTop:'#0f1a12', skyBottom:'#1e3320', groundColor:'#2d4024', accent:'#7fa650' },
+    'ЗАВОД':   { name:'ЗАВОД',   skyTop:'#0d1b2a', skyBottom:'#16304a', groundColor:'#263d33', accent:'#5fa8d3' },
+    'ШКОЛА':   { name:'ШКОЛА',   skyTop:'#1a1526', skyBottom:'#2c2340', groundColor:'#3a3046', accent:'#b58cff' },
+};
+function kmLocForLevel(levelId) {
+    const l = (typeof GD_LEVELS !== 'undefined')
+        ? GD_LEVELS.find(x => x.id === levelId) : null;
+    return (l && KM_LOC_BY_NAME[l.name]) || KM_LOC_BY_NAME['ПУСТЫНЯ'];
+}
 function kmDrawPreview(canvas, levelId) {
     if (!canvas) return;
     const w = canvas.width, h = canvas.height, g = canvas.getContext('2d');
@@ -12015,6 +12029,17 @@ function kmDrawPreview(canvas, levelId) {
     const grad = g.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#101d33'); grad.addColorStop(1, '#0a1220');
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    // Фон выбранной карты — та же фотография, что и в забеге.
+    // drawPhotoBackdrop сам подгрузит JPEG (сеть/кэш) и нарисует его
+    // дуотоном в палитре локации; если фото ещё нет — останется градиент.
+    try {
+        if (typeof drawPhotoBackdrop === 'function') {
+            drawPhotoBackdrop(g, w, h, 0, 0, kmLocForLevel(levelId), 0);
+        }
+    } catch (e) {}
+    g.save();
+    // Затемняющая вуаль, чтобы сетка и объекты читались поверх фото.
+    g.fillStyle = 'rgba(7,14,26,.34)'; g.fillRect(0, 0, w, h);
     // сетка долей
     g.strokeStyle = 'rgba(148,163,184,.14)'; g.lineWidth = 1;
     for (let x = 0; x <= w; x += w / 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
@@ -12035,8 +12060,31 @@ function kmDrawPreview(canvas, levelId) {
         }
     }
     g.shadowBlur = 0;
+    g.restore();
     // Бегущий блик по сильной доле рисуется CSS-анимацией #level-preview::after.
     // Таймингов в модуле нет — соблюдаем статический инвариант Плана 7.
+}
+
+// Фото подгружается асинхронно; ждём его по requestAnimationFrame
+// (без таймеров — статический инвариант), затем рисуем
+// миниатюру ещё раз. Ограничение числа попыток исключает
+// бесконечный цикл после того, как фото уже в кадре.
+function kmRefreshPosterWhenPhotoReady(canvas, levelId) {
+    if (!canvas || typeof window.requestAnimationFrame !== 'function') return;
+    const loc = kmLocForLevel(levelId);
+    const name = (typeof PHOTO_URLS !== 'undefined' && PHOTO_URLS[loc.name]) ? loc.name : 'ПУСТЫЕЯ';
+    let tries = 0;
+    const step = () => {
+        tries++;
+        let ready = false;
+        try {
+            const st = window.__photoBackdrop && window.__photoBackdrop.state;
+            ready = !!(st && st.locs && st.locs[name] && st.locs[name].loaded);
+        } catch (e) {}
+        if (ready) { try { kmDrawPreview(canvas, levelId); } catch (e) {} return; }
+        if (tries < 300) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
 }
 
 // Кинетическая типографика: разбиваем текст на буквы, каждая появляется
@@ -12157,6 +12205,9 @@ initMenuStage10();
 
     if (typeof kmDrawPreview === 'function' && cv) {
       try { kmDrawPreview(cv, l.id); } catch (e) {}
+      // Фото локации подгружается асинхронно. Когда оно появится,
+      // перерисуем миниатюру — иначе первый кадр остаётся пустым.
+      kmRefreshPosterWhenPhotoReady(cv, l.id);
     }
 
     dotsEl.innerHTML = levels.map((x, i) =>
