@@ -1232,6 +1232,11 @@ body.gd-paused #run-ring:hover,body.gd-paused #run-ring:focus-visible{opacity:1}
 @media (max-height:420px){
   :root{--rh-r:72px}
   #run-chips{top:calc(6px + env(safe-area-inset-top))}
+  /* Горизонт: чипы слева вверху, рамка кнопок — под ними, чтобы не накладываться. */
+  body.gd-running #hud-frame{
+    top:calc(46px + env(safe-area-inset-top));
+    bottom:auto;
+  }
 }
 /* D4: чипы HUD сверху слева, отладочная панель — ниже, без пересечения. */
 body.gd-running #ui{top:calc(52px + env(safe-area-inset-top)) !important}
