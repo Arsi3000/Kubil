@@ -49,6 +49,8 @@ canvas { display: block; background: linear-gradient(#071020, #082034); width: 1
 #volume-popup-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
 /* ПЛАН 9: основные кнопки сверху по центру — уменьшены до 34×34 (было 40 → −15%) */
 .hud-btn, #mode-indicator { width: 34px; height: 34px; min-width: 34px; min-height: 34px; flex: 0 0 34px; }
+/* P5: скрытые триггеры HUD не должны занимать место в рамке. */
+#hud-frame > .hud-btn[hidden] { display: none !important; }
 .hud-btn { display: flex; align-items: center; justify-content: center; padding: 0;
     background: color-mix(in srgb, var(--loc-accent) 22%, transparent);
     border: 1px solid color-mix(in srgb, var(--loc-accent) 45%, transparent); border-radius: 11px;
@@ -843,14 +845,10 @@ input[type=checkbox]:checked::after{background:#fff}
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 <canvas id="game"></canvas>
-<!-- Единая верхняя рамка: 3 кнопки + ромб текущего режима героя -->
+<!-- P5: в забеге только пауза + звук + режим. Настройки и редактор — через паузу/RING. -->
 <div id="hud-frame">
     <button id="pause-btn" class="hud-btn" title="Пауза / Продолжить (Esc)"><svg class="ic"><use href="#i-pause"/></svg></button>
-    <button id="settings-btn" class="hud-btn" title="Настройки" aria-label="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
     <button id="volume-btn" class="hud-btn" title="Звук вкл/выкл (удержать — уровень)"><svg class="ic"><use href="#i-sound"/></svg></button>
-    <button id="hud-editor-btn" class="hud-btn" title="Редактор" aria-label="Редактор уровней"><svg class="ic"><use href="#i-editor"/></svg></button>
-    <span class="hud-sep"></span>
-    <button id="replay-btn" class="hud-btn" title="Реплей-театр" aria-label="Реплей-театр"><svg class="ic"><use href="#i-theater"/></svg></button>
     <div id="mode-indicator" title="Вид героя">
         <div class="mode-diamond"><span id="mode-icon-label">КУБ</span></div>
     </div>
@@ -858,6 +856,10 @@ input[type=checkbox]:checked::after{background:#fff}
         <div class="vp-title"><svg class="ic sm"><use href="#i-sound"/></svg> Громкость</div>
         <input id="volume-popup-range" type="range" min="0" max="1" step="0.01" value="0.7">
     </div>
+    <!-- P5: скрытые кнопки-триггеры (доступ из паузы и RING, не из активного забега) -->
+    <button id="settings-btn" class="hud-btn" title="Настройки" aria-label="Настройки" hidden><svg class="ic"><use href="#i-settings"/></svg></button>
+    <button id="hud-editor-btn" class="hud-btn" title="Редактор" aria-label="Редактор уровней" hidden><svg class="ic"><use href="#i-editor"/></svg></button>
+    <button id="replay-btn" class="hud-btn" title="Реплей-театр" aria-label="Реплей-театр" hidden><svg class="ic"><use href="#i-theater"/></svg></button>
 </div>
 <div id="gravity-indicator"><svg class="ic sm"><use href="#i-restart"/></svg> Гравитация перевёрнута</div>
 <div id="voice-subtitle" style="position:absolute;left:50%;bottom:80px;transform:translateX(-50%);
@@ -1130,6 +1132,8 @@ input[type=checkbox]:checked::after{background:#fff}
 <div id="pause-actions">
     <button id="pause-resume"><svg class="ic sm"><use href="#i-play"/></svg> Продолжить</button>
     <button id="pause-restart"><svg class="ic sm"><use href="#i-restart"/></svg> Заново</button>
+    <button id="pause-settings"><svg class="ic sm"><use href="#i-settings"/></svg> Настройки</button>
+    <button id="pause-editor"><svg class="ic sm"><use href="#i-editor"/></svg> Редактор</button>
     <button id="pause-menu"><svg class="ic sm"><use href="#i-x"/></svg> В меню</button>
 </div>
 <!-- Финиш уровня: относительный финиш без резкого обрыва -->
@@ -1238,8 +1242,8 @@ body.gd-paused #run-ring:hover,body.gd-paused #run-ring:focus-visible{opacity:1}
     bottom:auto;
   }
 }
-/* D4: чипы HUD сверху слева, отладочная панель — ниже, без пересечения. */
-body.gd-running #ui{top:calc(52px + env(safe-area-inset-top)) !important}
+/* P5: отладочный #ui полностью скрыт во время забега (было 11 строк слева). */
+body.gd-running #ui,body.run-active #ui{display:none !important}
 /* D1: подложки, которые меню обязано показывать поверх себя (z ≤ 60 не меняем). */
 body.rm-open #settings,
 body.rm-open #volume-popover,
@@ -1247,16 +1251,10 @@ body.rm-open #replay-panel{z-index:65}
 @media (prefers-reduced-motion:reduce){
   #run-hud,#run-edge-fill,#run-ring,#run-ring .ring-arc{transition:none !important}
 }
-/* P11: приглушить отладочный #ui в забеге */
-body.gd-running #ui:not(:hover) { opacity: .18; transition: opacity .2s; }
-body.gd-running #ui:hover { opacity: 1; }
 /* P12: компактный #hud-frame на узких экранах */
 @media (max-width: 560px) {
   body.gd-running #hud-frame { top: auto; bottom: calc(120px + env(safe-area-inset-bottom));
     transform: translateX(-50%) scale(.9); }
-  body.gd-running #hud-frame #settings-btn,
-  body.gd-running #hud-frame #hud-editor-btn,
-  body.gd-running #hud-frame #replay-btn { display: none; }
 }
 /* D6: на тач-экранах кнопки остаются ≥44px даже при масштабировании. */
 @media (max-width: 560px) and (pointer:coarse){
@@ -4137,13 +4135,20 @@ document.addEventListener('pointerdown', (e) => {
 }, true);
 syncVolumeUI();
 
-// Кнопка редактора в верхней рамке
+// P5: скрытые триггеры в HUD доступны только из паузы/RING-меню.
+// Прямого входа в настройки/редактор из активного забега больше нет.
+function openSettingsFromPause() {
+    if (isRunning && !paused) pauseGame();
+    document.body.classList.add('settings-open');
+    if (settingsEl) settingsEl.classList.add('open');
+    hideVolumePopover();
+    if (pauseActions) pauseActions.classList.remove('show');
+}
 if (hudEditorBtn) hudEditorBtn.addEventListener('click', (e) => {
     e.preventDefault();
     closeSettings();
     if (typeof openEditor2 === 'function') openEditor2();
 });
-
 if (settingsBtn) settingsBtn.addEventListener('click', () => {
     const open = !settingsEl.classList.contains('open');
     document.body.classList.toggle('settings-open', open);
@@ -4151,7 +4156,16 @@ if (settingsBtn) settingsBtn.addEventListener('click', () => {
     setButtonContent(settingsBtn, open ? 'i-x' : 'i-settings', open ? 'Закрыть' : 'Настройки');
     settingsBtn.style.borderColor = open ? '#60a5fa' : '';
     if (open) hideVolumePopover();
-    if (open && !paused && isRunning) pauseGame();
+});
+const pauseSettingsBtn = document.getElementById('pause-settings');
+if (pauseSettingsBtn) pauseSettingsBtn.addEventListener('click', () => {
+    closeSettings();
+    openSettingsFromPause();
+});
+const pauseEditorBtn = document.getElementById('pause-editor');
+if (pauseEditorBtn) pauseEditorBtn.addEventListener('click', () => {
+    closeSettings();
+    if (typeof openEditor2 === 'function') openEditor2();
 });
 if (pauseResumeBtn) pauseResumeBtn.addEventListener('click', () => { closeSettings(); resumeFromPause(); });
 if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', () => {
@@ -4960,6 +4974,8 @@ function gameLoop(ts) {
     }
     maybeAutosave();
     checkEditor2LongPress();
+    // P5: единый источник для UI забега; без таймеров и performance.now.
+    document.body.classList.toggle('run-active', !!isRunning);
     if (isRunning) update(dt);
     if (editor2State.open) e2Draw(); else render();
 }
@@ -12639,7 +12655,10 @@ initMenuStage10();
     syncSound();
   });
   settingsBtn2.addEventListener('click', () => {
-    document.getElementById('settings')?.classList.toggle('open');
+    // P5: настройки из RING-меню — тот же вход, что и из паузы.
+    if (typeof closeMenu === 'function') closeMenu();
+    document.body.classList.add('settings-open');
+    document.getElementById('settings')?.classList.add('open');
   });
 
   /* --- док быстрых действий --- */
@@ -12653,12 +12672,16 @@ initMenuStage10();
       if (box) box.classList.add('show');
     } else if (act === 'editor') {
       closeMenu();
-      window.setTimeout(() => document.getElementById('hud-editor-btn')?.click(), 120);
+      window.setTimeout(() => {
+        if (typeof openEditor2 === 'function') openEditor2();
+      }, 120);
     } else if (act === 'replay') {
       closeMenu();
       window.setTimeout(() => document.getElementById('replay-btn')?.click(), 120);
     } else if (act === 'settings') {
-      document.getElementById('settings')?.classList.toggle('open');
+      closeMenu();
+      document.body.classList.add('settings-open');
+      document.getElementById('settings')?.classList.add('open');
     }
   });
 
@@ -13292,7 +13315,9 @@ const routeBot = new RouteBot();
 
 // ---------- Шаг 3. UI: кнопка «Тренер» + вспышка TAP ----------
 (function installTrainerUI() {
-    const frame = document.getElementById('hud-frame');
+    // P5: тренер — «лишняя» функция в забеге; кнопку в HUD не создаём.
+    // API window.GD и панель по правому клику остаются для тестов/чекапов.
+    const frame = null;
     if (frame && !document.getElementById('trainer-btn')) {
         const btn = document.createElement('button');
         btn.id = 'trainer-btn';
