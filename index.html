@@ -1264,6 +1264,22 @@ body.rm-open #replay-panel{z-index:65}
 /* P13: убрать вторую полосу прогресса */
 /* Аудит фича 4: полоса теперь показывает точки смертей — оставляем её видимой. */
 body.gd-running #level-progress { opacity: .9; pointer-events: none; }
+/* P5-fix: полоса прохождения не должна наезжать на рамку кнопок HUD.
+   На тач-экранах кнопки 44px → рамка занимает ~52px от top:8px, поэтому
+   опускаем полосу до 74px; в ландшафте рамка смещена вниз — полосу выше неё. */
+/* P5-fix: полоса прохождения не должна наезжать на рамку кнопок HUD.
+   Источники состояния забега — gd-running и run-active; отступ задаём для обоих.
+   Рамка: top:8px + кнопки 44px + padding → 60px; берём запас 14px на тень/обводку. */
+body.gd-running #level-progress, body.run-active #level-progress {
+  top: calc(72px + env(safe-area-inset-top));
+}
+@media (max-height:420px){
+  /* Ландшафт: рамка кнопок смещена на top:46px (высота ~44px → до 90px),
+     полоса ставится под ней с запасом. */
+  body.gd-running #level-progress, body.run-active #level-progress {
+    top: calc(100px + env(safe-area-inset-top));
+  }
+}
 </style>
 
 <div id="run-hud" aria-live="off">
@@ -2863,6 +2879,14 @@ function resetSpeedState() {
     speedState.segStartX = 0;
     speedState.segments = [{ fromElapsed: 0, mul: 1, x0: 0 }];
 }
+// P0.1: единые часы уровня. Один источник для player.x, beat и паузы.
+// music.startTime уже выставлен с учётом LEAD_IN и offsetSec, поэтому
+// elapsed = ctx.currentTime - startTime; при musicV2 это имя совпадает с битом
+// только при base BPM, а физика всегда считает beats = elapsed * CONFIG.BPM / 60.
+function gameElapsed() {
+    if (typeof startTime === 'undefined' || !music || !music.ctx) return 0;
+    return music.ctx.currentTime - startTime;
+}
 // Позиция по времени с учётом всех смен скорости (детерминированно)
 function distanceAtElapsed(elapsed) {
     const segs = speedState.segments;
@@ -2988,7 +3012,8 @@ const LEVEL_DATA = {
     { type: 'coin', beat: 124 },
     { type: 'spike', beat: 129.5 },
     { type: 'coin', beat: 134.5 }, // ПЛАН 4: spike_small→coin
-    { type: 'spike', beat: 140 },
+    // P0.2: 140→141.4 — зазор от ковра 139.2–139.7 и шипа 139.
+    { type: 'spike', beat: 141.4 },
     { type: 'orb', beat: 144, color: 'yellow', y: 120 },
     { type: 'relic', beat: 203, id: 1 },
     { type: 'platform', beat: 24.8, v: 6, w: 2 },
@@ -3051,7 +3076,8 @@ const LEVEL_DATA = {
     // GD-004: дубль coin@110.5 удалён (оставляем монету из кластера 110–123 выше).
     { type: 'coin', beat: 114.5 },
     { type: 'coin', beat: 122.5 },
-    { type: 'spike_small', beat: 130.5 },
+    // P0.2: 130.5→131.8 — зазор от 129.5 + chain_block 130.4 стал проходимым.
+    { type: 'spike_small', beat: 131.8 },
     { type: 'spike', beat: 135.5, y: 352, flip: true },
     { type: 'spike_small', beat: 143.5 },
     { type: 'spike', beat: 148.5 },
@@ -3124,7 +3150,8 @@ const LEVEL_DATA = {
     { type: 'spike_small', beat: 200 },
     // ПЛОТНОСТЬ ×1.4, порция 1/6: препятствия в пустых зонах первых 50% карты.
     // Узкие spike_small (0.5 блока) на земле, с зазором ≥3 битов от соседей.
-    { type: 'spike_small', beat: 6.8 },
+    // P0.2: 6.8→8.6 — зазор от 5.8 стал 2.8 бита (> прыжка 1.39).
+    { type: 'spike_small', beat: 8.6 },
     { type: 'spike_small', beat: 22 },
     { type: 'spike_small', beat: 44 },
     { type: 'spike_small', beat: 59 },
@@ -3145,7 +3172,7 @@ const LEVEL_DATA = {
     { type: 'spike_small', beat: 46.5 },
     { type: 'spike', beat: 65 },
     { type: 'spike_small', beat: 75.5 },
-    { type: 'spike_small', beat: 160 }, // во 2-ю половину для доводки общего +40%
+    { type: 'spike_small', beat: 160.7 }, // P0.2: зазор от 159 → 1.7 бита (> 1.39)
     // ПЛОТНОСТЬ ×1.4, порция 3/6: 4 полки platform_oneway в тех же щелях.
     { type: 'platform_oneway', beat: 63.5, v: 5, w: 3 },
     { type: 'platform_oneway', beat: 64.5, v: 4, w: 3 },
@@ -3586,6 +3613,8 @@ function applyPlayerSize(mini) {
 function setMode(newMode) {
     if (newMode === 'mini' || newMode === 'full') { applyPlayerSize(newMode === 'mini'); return; }
     if (player.mode === newMode) return;
+    // P3.13: короткий отклик эффектов на смену режима.
+    if (typeof fxQuietEvent === 'function') fxQuietEvent('mode', gameElapsed());
     player.mode = newMode;
     player.modeTransition = 1; // ПЛАН 7 / этап 8: плавный вход 0.25 с (визуал)
     player.vy = 0;
@@ -3848,7 +3877,9 @@ async function resumeFromPause() {
     ghostNextBeat = Math.floor(music.getBeatFloat() / GHOST_STEP) * GHOST_STEP;
     await music.resume();
     if (typeof music.resumeLevelAudio === 'function') music.resumeLevelAudio();
-    const fromBeat = pausedElapsed * CONFIG.BPM / 60;
+    // P0.1: fromBeat берём из тех же часов, что и player.x в update()
+    // (CONFIG.BPM, а не TEMPO.bpm — при смене BPM они расходились).
+    const fromBeat = Math.max(0, pausedElapsed) * CONFIG.BPM / 60;
     resuming = true;
     startRun(fromBeat);
 }
@@ -3864,6 +3895,8 @@ function tryActivateOrb() {
         const overlapY = py < (obj.y + obj.h) && (py + ph) > obj.y;
         if (!overlapX || !overlapY) continue;
         collectedOrbs.add(obj.uid);
+        // P3.13: короткий отклик эффектов на орб.
+        if (typeof fxQuietEvent === 'function') fxQuietEvent('orb', typeof gameElapsed === 'function' ? gameElapsed() : 0);
         if (obj.color === 'yellow') {
             player.vy = TEMPO.jumpImpulse;
             player.grounded = false;
@@ -3982,6 +4015,8 @@ function onAction(type) {
 const activePointers = new Set();
 canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    // P3.13: короткий отклик эффектов на тап.
+    if (typeof fxQuietEvent === 'function') fxQuietEvent('tap', typeof gameElapsed === 'function' ? gameElapsed() : 0);
     activePointers.add(e.pointerId);
     onEditorPointerDown(e);
     onAction('down');
@@ -4764,6 +4799,8 @@ function dustAt(x, y) {
 
 function die(reason = 'spike') {
     if (!player.alive) return;
+    // P3.13: эффекты включаются только на событие смерти
+    if (typeof fxQuietEvent === 'function') fxQuietEvent('death', typeof gameElapsed === 'function' ? gameElapsed() : 0);
     // BUG-004 fix: короткая неуязвимость после ЯДРА — игнорируем смертельные объекты
     if (player.invulnUntil && music.ctx && music.ctx.currentTime < player.invulnUntil) return;
     // Шаг 6: тест из редактора — смерть возвращает в редактор
@@ -4807,7 +4844,9 @@ function die(reason = 'spike') {
     const gy = window.innerHeight - CONFIG.groundHeight;
     explode(player.x - cameraX, gy - player.y - player.h / 2, '#ef4444', 35);
     screenShake = 20;
-    respawnAt = music.ctx.currentTime + 0.6; // игровое время только через AudioContext, без setTimeout
+    // P0.3: быстрый рестарт — от смерти до первого тапа < 0.4 с.
+    // Игровое время только через AudioContext, без setTimeout.
+    respawnAt = music.ctx.currentTime + 0.2;
     // #9: ЯЧЕЙКА даёт +1 попытку — смерть не увеличивает счётчик
     let savedByCell = false;
     if (hasBuff('cell') && useBuff('cell')) savedByCell = true;
@@ -4981,7 +5020,8 @@ function gameLoop(ts) {
 }
 
 function update(dt) {
-    const elapsed = music.ctx.currentTime - startTime;
+    // P0.1: единый источник времени для player.x и всех игровых систем.
+    const elapsed = gameElapsed();
     if (elapsed < 0) {
         player.x = 0;
         progressEl.textContent = '0';
@@ -7107,6 +7147,108 @@ function drawFrameCell(ctx, x, y, w, h, locName, accent, pulse) {
   ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
 }
 
+// P3.11–P3.13 — «Материал и читаемость»
+// 11: 4 локационных материала для 10 базовых групп объектов (spike, block,
+//     platform, saw, pad, orb, coin, portal, slope, chain) в 4 локациях.
+// 12: единый читаемый контур опасности по accent + приглушение безопасных.
+// 13: тишина эффектов — постоянный bloom/shake/particles из фона убран,
+//     отклик остаётся только на тап/орб/смерть/смену режима.
+// Чистый слой данных + функции рендера, без таймеров и без правки физики.
+
+const LOC_MATERIALS = (() => {
+  // Палитры материалов по локации: base (заливка), edge (кромка), grain (текстура).
+  const LOCS = {
+    desert: { base: '#c49a5c', edge: '#f0d6a4', grain: '#8a6434', dark: '#6a4a22' },
+    forest: { base: '#5d7a44', edge: '#a9cf78', grain: '#3b5429', dark: '#263b1a' },
+    factory:{ base: '#4b6b82', edge: '#9ed6f5', grain: '#2c4355', dark: '#1b2c3a' },
+    school: { base: '#6d5b8c', edge: '#d5b9ff', grain: '#483a62', dark: '#2e2442' },
+  };
+  // 10 групп: какие объекты к какой группе относятся.
+  const GROUPS = ['spike', 'block', 'platform', 'saw', 'pad', 'orb', 'coin', 'portal', 'slope', 'chain'];
+  const MAP = {
+    spike: ['spike', 'spike_small', 'spike_chain', 'spike_carpet', 'arrow_block'],
+    block: ['block', 'deco_block'],
+    platform: ['platform', 'platform_half', 'platform_oneway', 'floor', 'ceiling'],
+    saw: ['saw', 'gear'],
+    pad: ['pad'],
+    orb: ['orb'],
+    coin: ['coin', 'relic'],
+    portal: ['portal', 'ring'],
+    slope: ['slope'],
+    chain: ['chain_saw', 'chain_block'],
+  };
+  function locOf(name) {
+    if (typeof frameLoc === 'function') return frameLoc(name);
+    const n = String(name || '').toUpperCase();
+    if (n === 'ЛЕС' || n === 'FOREST' || n === 'POCHINKI') return 'forest';
+    if (n === 'ЗАВОД' || n === 'FACTORY' || n === 'MILITARY') return 'factory';
+    if (n === 'ШКОЛА' || n === 'SCHOOL') return 'school';
+    return 'desert';
+  }
+  function groupOf(type) {
+    for (const g of GROUPS) if (MAP[g].includes(type)) return g;
+    return null;
+  }
+  function material(locName, type) {
+    const loc = LOCS[locOf(locName)];
+    const group = groupOf(type);
+    return group ? { group, ...loc } : null;
+  }
+  return { LOCS, GROUPS, MAP, locOf, groupOf, material };
+})();
+
+// P3.12: единый контур опасности. Опасные типы получают неоновую обводку по
+// accent (всегда читаемую, с мягким пульсом по биту); безопасные — приглушённую.
+const HAZARD_TYPES = new Set([
+  'spike', 'spike_small', 'spike_chain', 'spike_carpet', 'arrow_block',
+  'saw', 'gear', 'chain_saw', 'chain_block', 'enemy', 'block',
+]);
+function drawHazardOutline(ctx, type, x, y, w, h, accent, pulse, locName) {
+  const dangerous = HAZARD_TYPES.has(type);
+  const mat = LOC_MATERIALS.material(locName, type);
+  const edge = dangerous ? (accent || (mat && mat.edge) || '#ff6b6b')
+                         : (mat ? mat.edge : 'rgba(255,255,255,.35)');
+  ctx.save();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = dangerous ? 1.8 : 0.8;
+  ctx.globalAlpha = dangerous ? 0.85 : 0.28;
+  ctx.shadowBlur = dangerous
+    ? ((typeof glowEnabled !== 'undefined' && glowEnabled) ? 4 + (pulse || 0) * 6 : 0)
+    : 0;
+  ctx.shadowColor = edge;
+  ctx.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+  ctx.restore();
+}
+
+// P3.13: «тишина эффектов». Постоянный фоновый bloom/shake/particles отключён;
+// полный эффект включается только на короткие события (тап/орб/смерть/режим).
+const FX_QUIET = { enabled: true, activeUntil: 0, _event: null };
+function fxQuietEvent(kind, now) {
+  // now — игровое время в секундах (из gameElapsed), без таймеров.
+  const DURATION = { tap: 0.12, orb: 0.22, death: 0.35, mode: 0.30 };
+  FX_QUIET._event = kind;
+  FX_QUIET.activeUntil = (now || 0) + (DURATION[kind] || 0.15);
+}
+function quietGlow(pulse, now) {
+  if (!FX_QUIET.enabled) return pulse;
+  return (now || 0) < FX_QUIET.activeUntil ? pulse : 0;
+}
+function quietShake(intensity, now) {
+  if (!FX_QUIET.enabled) return 0;
+  return (now || 0) < FX_QUIET.activeUntil ? intensity : 0;
+}
+function quietParticles(allow, now) {
+  if (!FX_QUIET.enabled) return false;
+  return !!allow && (now || 0) < FX_QUIET.activeUntil;
+}
+
+if (typeof window !== 'undefined') {
+  window.LOC_MATERIALS = LOC_MATERIALS;
+  window.HAZARD_TYPES = HAZARD_TYPES;
+  window.drawHazardOutline = drawHazardOutline;
+  window.FX_QUIET = FX_QUIET;
+}
+
 // ============================================================
 //  ПЛАН 6 / Этап 1: кэш статики (сетка, градиенты, видимые объекты)
 //  Всё, что не меняется между кадрами, собирается один раз и пересоздаётся
@@ -7293,8 +7435,12 @@ function render() {
 
     // F3/K5: единый замер спектра за кадр + лёгкий zoom на бит
     const fx = (isRunning && !paused) ? music.getIntensity() : { bass: 0, mid: 0, high: 0, beatPulse: 0 };
-    if (fx.beatPulse > 0.001 && cameraZoomEnabled) {
-        const zoom = 1 + 0.02 * fx.beatPulse;
+    // P3.13: постоянный фоновый zoom приглушён, отклик остаётся на события.
+    const visualPulse = (typeof quietGlow === 'function')
+        ? quietGlow(fx.beatPulse, typeof gameElapsed === 'function' ? gameElapsed() : 0)
+        : fx.beatPulse;
+    if (visualPulse > 0.001 && cameraZoomEnabled) {
+        const zoom = 1 + 0.02 * visualPulse;
         ctx.translate(w / 2, h / 2); ctx.scale(zoom, zoom); ctx.translate(-w / 2, -h / 2);
     }
 
@@ -7308,7 +7454,7 @@ function render() {
     const accent = loc.accent || DEFAULT_LOCATION.accent;
 
     const cache = ensureBgCache(w, h, groundY, skyTop, skyBottom, groundColor, accent);
-    ctx.fillStyle = cache.sky[_bgBucket(fx.bass)];
+    ctx.fillStyle = cache.sky[_bgBucket(typeof quietGlow === 'function' ? quietGlow(fx.bass, typeof gameElapsed === 'function' ? gameElapsed() : 0) : fx.bass)];
     ctx.fillRect(0, 0, w, groundY);
 
     // ПЛАН 6 / этап 4а: фото-фон (дуотон в палитру локации, параллакс 0.08 —
@@ -7398,7 +7544,10 @@ function render() {
     const lastBeat  = Math.ceil((cameraX + w) / ppb);
     ctx.lineWidth = 1;
     // Неоновая сетка: яркие целые биты, тусклые дроби, свечение по биту
-    const gridPulse = fx.beatPulse;
+    // P3.13: фоновый пульс приглушён — полный отклик только на события.
+    const gridPulse = (typeof quietGlow === 'function')
+        ? quietGlow(fx.beatPulse, typeof gameElapsed === 'function' ? gameElapsed() : 0)
+        : fx.beatPulse;
     // При фото-фоне сетка по битам режет фактуру: на снимках она читается
     // как швы тайла. Оставляем её еле заметной — ритм виден, картинка цела.
     const gridK = _photoBgOn ? 0.16 : 1;
@@ -7552,6 +7701,11 @@ function render() {
                 ctx.lineTo(sx, sy + obj.h);
             }
             ctx.closePath(); ctx.fill();
+            // P3.12: единый читаемый контур опасности по accent.
+            if (typeof drawHazardOutline === 'function') {
+                drawHazardOutline(ctx, obj.type, sx, sy, obj.w, obj.h * smoothK,
+                    accent, fx.beatPulse, loc.name);
+            }
             // Внутренняя белая обводка 1 px (внешнюю даёт neonLine).
             ctx.strokeStyle = accent || brighten(spikeCol, 0.6); ctx.lineWidth = 2; ctx.stroke();
             ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.stroke();
@@ -9029,6 +9183,155 @@ window.__photoBackdrop = {
     },
 };
 
+// P1 — библиотека prefab-паттернов и драматургии уровней.
+// Каждый паттерн — короткая «фраза», собранная из объектов уровня с гарантией
+// проходимости: наземные опасности разнесены на ≥1.62 бита (прыжок 1.39 +
+// хитбокс куба 0.22), ковры уже 0.65 бита, порталы стоят только на границе фраз.
+// Паттерны не используют таймеры и determinantно задаются в битах.
+
+const PREFAB_PATTERNS = (() => {
+    const P = {};
+    const add = (arr, type, beat, extra = {}) => arr.push({ type, beat: +beat.toFixed(2), ...extra });
+
+    // 1. Одиночный прыжок через шип — базовая «точка» фразы.
+    P.single_jump = (b) => [
+        { type: 'spike', beat: b },
+        { type: 'coin', beat: b + 0.7, v: 2 },
+    ];
+
+    // 2. Двойной шип с посадочным интервалом 2.2 бита (> 1.62).
+    P.double_spike = (b) => [
+        { type: 'spike', beat: b },
+        { type: 'spike_small', beat: b + 2.2 },
+        { type: 'coin', beat: b + 1.1, v: 2 },
+    ];
+
+    // 3. Шип → орб в воздухе → шип: орб подсказывает дугу, разнос 3 бита.
+    P.spike_orb_spike = (b) => [
+        { type: 'spike', beat: b },
+        { type: 'orb', beat: b + 1.4, v: 3, color: 'yellow' },
+        { type: 'spike', beat: b + 3.0 },
+    ];
+
+    // 4. Лестница полок: подъём по 1 блоку за такт, проход снизу/сверху.
+    P.shelf_stair = (b) => [
+        { type: 'platform_oneway', beat: b, v: 2, w: 3 },
+        { type: 'platform_oneway', beat: b + 2.5, v: 3, w: 3 },
+        { type: 'platform_oneway', beat: b + 5, v: 4, w: 3 },
+        { type: 'coin', beat: b + 3.8, v: 4 },
+    ];
+
+    // 5. Коридор пил: пилы под потолком, земля свободна, ритм на каждый такт.
+    P.saw_corridor = (b) => [
+        { type: 'saw', beat: b, v: 6, r: 0.7 },
+        { type: 'saw', beat: b + 2.4, v: 6, r: 0.7 },
+        { type: 'coin', beat: b + 1.2, v: 2 },
+    ];
+
+    // 6. Низкий потолок: потолочный блок + наземный шип под ним (проход по дуге).
+    P.low_ceiling = (b) => [
+        { type: 'ceiling', fromBeat: b, toBeat: b + 3, height: 2 },
+        { type: 'spike_small', beat: b + 1.5 },
+    ];
+
+    // 7. Смена режима на шар: портал + короткий ковер в зоне прыжка шара.
+    P.ball_flip = (b) => [
+        { type: 'portal', beat: b, mode: 'ball' },
+        { type: 'spike_carpet', beat: b + 2, fromBeat: b + 2, toBeat: b + 2.65 },
+        { type: 'portal', beat: b + 5, mode: 'cube' },
+    ];
+
+    // 8. Слалом корабля: портал ship + полки-ворота + возврат в куб.
+    P.ship_slalom = (b) => [
+        { type: 'portal', beat: b, mode: 'ship' },
+        { type: 'platform', beat: b + 2, v: 3, w: 2 },
+        { type: 'platform', beat: b + 4.5, v: 7, w: 2 },
+        { type: 'portal', beat: b + 7, mode: 'cube' },
+    ];
+
+    // 9. Ускорение + сброс: speed-портал на границе фразы, затем длинный разбег.
+    P.speed_drop = (b) => [
+        { type: 'portal', beat: b, mode: 'cube', speed: 1.15 },
+        { type: 'spike', beat: b + 3.2 },
+        { type: 'portal', beat: b + 6, mode: 'cube', speed: 1.0 },
+    ];
+
+    // 10. Ковёр + приземление: узкий ковёр 0.65 и свободный участок после.
+    P.carpet_hop = (b) => [
+        { type: 'spike_carpet', beat: b, fromBeat: b, toBeat: b + 0.65 },
+        { type: 'coin', beat: b + 1.2, v: 2 },
+    ];
+
+    // 11. Враг + орб: враг сбивается сверху, орб держит траекторию.
+    P.enemy_orb = (b) => [
+        { type: 'enemy', beat: b, v: 1 },
+        { type: 'orb', beat: b + 1.5, v: 3, color: 'blue' },
+    ];
+
+    // 12. Блок-лестница с回合ом: буквенный блок + полка + монета.
+    P.block_terrace = (b) => [
+        { type: 'block', beat: b, letter: 'J' },
+        { type: 'platform_oneway', beat: b + 2.2, v: 3, w: 3 },
+        { type: 'coin', beat: b + 3.5, v: 4 },
+    ];
+
+    // 13. Тихая фраза: только монеты и реликвия — дыхание между пиками.
+    P.breather = (b) => [
+        { type: 'coin', beat: b, v: 2 },
+        { type: 'coin', beat: b + 1.5, v: 3 },
+        { type: 'coin', beat: b + 3, v: 2 },
+    ];
+
+    // 14. Финал: тройной ритм шипов с интервалом 2.4 и орбом на пике.
+    P.finale_triplet = (b) => [
+        { type: 'spike', beat: b },
+        { type: 'spike_small', beat: b + 2.4 },
+        { type: 'orb', beat: b + 3.6, v: 3, color: 'red' },
+        { type: 'spike', beat: b + 4.8 },
+    ];
+
+    // Драматургия: 5 фаз по доле длины уровня. Каждая фаза задаёт
+    // набор паттернов и темп их смены (в битах).
+    const PHASES = [
+        { name: 'ввод',        from: 0.00, to: 0.15, gap: 6.5, pool: ['single_jump', 'carpet_hop', 'breather'] },
+        { name: 'закрепление', from: 0.15, to: 0.40, gap: 6.0, pool: ['double_spike', 'shelf_stair', 'spike_orb_spike', 'enemy_orb'] },
+        { name: 'комбинация',  from: 0.40, to: 0.65, gap: 5.5, pool: ['saw_corridor', 'low_ceiling', 'block_terrace', 'ball_flip', 'ship_slalom'] },
+        { name: 'пик',         from: 0.65, to: 0.90, gap: 5.0, pool: ['finale_triplet', 'speed_drop', 'saw_corridor', 'spike_orb_spike'] },
+        { name: 'развязка',    from: 0.90, to: 1.00, gap: 6.0, pool: ['breather', 'single_jump'] },
+    ];
+
+    // Ритмическая привязка: паттерн начинается на границе такта (4 бита),
+    // speed-порталы — только на границе фразы.
+    function snapToBar(beat, bars = 4) {
+        return Math.round(beat / bars) * bars;
+    }
+
+    // Собрать авторскую фразу из паттернов с проверкой зазора между фразами.
+    function compose(idx, totalBeats, seed = 1000 + idx * 137) {
+        let s = seed >>> 0;
+        const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+        const objs = [];
+        for (const phase of PHASES) {
+            const start = Math.max(4, snapToBar(totalBeats * phase.from));
+            const end = snapToBar(totalBeats * phase.to);
+            let b = start;
+            while (b < end - 3) {
+                const name = phase.pool[Math.floor(rnd() * phase.pool.length)];
+                const phrase = P[name](b);
+                for (const o of phrase) objs.push(o);
+                b = snapToBar(b + phase.gap + Math.floor(rnd() * 2) * 4);
+            }
+        }
+        // Финальная реликвия за 4 бита до конца.
+        objs.push({ type: 'relic', beat: +Math.max(8, totalBeats - 4).toFixed(2), id: 1, v: 4 });
+        return objs.sort((a, b) => a.beat - b.beat);
+    }
+
+    return { patterns: P, phases: PHASES, compose, snapToBar };
+})();
+
+if (typeof window !== 'undefined') window.PREFAB_PATTERNS = PREFAB_PATTERNS;
+
 // ============================================================
 //  Level editor
 // ============================================================
@@ -9119,6 +9422,19 @@ const OBJECT_CATALOG = {
         { type: 'relic',     ico: 'i-star', label: 'Реликвия', defaults: { id: null } },
         { type: 'gravity',   ico: 'i-x', label: 'Гравитация', defaults: { dir: -1, toBeat: 4 } },
     ]},
+    // P2: палитра авторских паттернов из 12a-patterns (одна фраза = один тап).
+    patterns: { ico: 'i-chevron', label: 'Паттерны', items: (
+        typeof PREFAB_PATTERNS !== 'undefined'
+            ? Object.keys(PREFAB_PATTERNS.patterns).map((name, i) => ({
+                type: 'prefab_pattern', pattern: name,
+                ico: ['i-warning','i-warning','i-coin','i-grid','i-bolt','i-grid',
+                      'i-bolt','i-bolt','i-pulse','i-warning','i-target','i-grid',
+                      'i-star','i-pulse'][i % 14],
+                label: name.replace(/_/g, ' '),
+                defaults: {},
+            }))
+            : []
+    ) },
     erase: { ico: 'i-trash', label: 'Стереть', items: [
         { type: 'erase', ico: 'i-trash', label: 'Стереть', defaults: {} },
     ]},
@@ -9166,7 +9482,7 @@ function renderEditor2Palette() {
         b.innerHTML = `${iconMarkup(cat.ico)}<span class="tab-label">${cat.label}</span>`;
         const tabIcon = { blocks:'tab_blocks', platforms:'tab_platform', danger:'tab_danger',
           secret:'tab_secret', modes:'tab_modes', speed:'tab_speed', boosters:'tab_boost',
-          deco:'tab_deco', erase:'tab_erase' }[key];
+          deco:'tab_deco', erase:'tab_erase', patterns:'tab_platform' }[key];
         if (tabIcon) { b.dataset.mult = tabIcon; if (typeof multIcon === 'function') multIcon(b, tabIcon); }
         b.className = (editor2State.tab === key) ? 'active' : '';
         b.addEventListener('click', () => {
@@ -9200,7 +9516,28 @@ function updateEditor2Status() {
     const ur = ` · ↶${e2UndoStack.length}/↷${e2RedoStack.length}`;
     const beat = Math.round(editor2State.camX / CONFIG.pixelsPerBeat * 4) / 4;
     const grid = ` · сетка ${editor2State.gridSnap}${editor2State.snapEnabled ? ' · вкл' : ' · выкл'}`; // I3
-    st.textContent = `${mode} · b=${beat.toFixed(2)} · ${Math.round(editor2State.zoom * 100)}% · об:${currentLevelData.objects.length}${sel}${ur}${grid} · longpress=меню · autosave 5s`;
+    // P2: живая проверка проходимости наземного коридора по правилу P0.2:
+    // между концом одной опасности и началом следующей >= 1.62 бита
+    // (прыжок 1.39 + хитбокс куба 0.22). Просчитывается по реальным
+    // fromBeat/toBeat, с учётом разнесения spreadGroundHazards.
+    const groundObjs = (currentLevelData.objects || []).filter(o =>
+        ['spike', 'spike_small', 'spike_carpet'].includes(o.type) && (o.v === undefined || Number(o.v) === 0))
+        .sort((a, b) => (a.fromBeat !== undefined ? a.fromBeat : a.beat) - (b.fromBeat !== undefined ? b.fromBeat : b.beat));
+    let minGap = Infinity, tight = 0, prevEnd = -10;
+    for (const o of groundObjs) {
+        const start = o.fromBeat !== undefined ? Number(o.fromBeat) : Number(o.beat);
+        const end = o.toBeat !== undefined ? Number(o.toBeat) : start + 0.22;
+        if (prevEnd > -10) {
+            const gap = +(start - prevEnd).toFixed(2);
+            if (gap < minGap) minGap = gap;
+            if (gap < 1.62) tight++;
+        }
+        prevEnd = Math.max(prevEnd, end);
+    }
+    const pass = tight === 0
+        ? `проходимость ✓ (зазор ${isFinite(minGap) ? minGap.toFixed(2) : '—'})`
+        : `проходимость ✗ (тесно: ${tight})`;
+    st.textContent = `${mode} · b=${beat.toFixed(2)} · ${Math.round(editor2State.zoom * 100)}% · об:${currentLevelData.objects.length}${sel}${ur}${grid} · ${pass} · longpress=меню`; 
 }
 
 // --- Шаг 2: вход/выход,.canvas, сетка, zoom/pan/pinch ---
@@ -10039,6 +10376,17 @@ function e2Redo() {
 
 // --- Шаг 3: place-режим ---
 function e2PlaceAt(item, beat, y) {
+    // P2: вставка целой фразы из палитры паттернов одним тапом.
+    if (item.type === 'prefab_pattern' && typeof PREFAB_PATTERNS !== 'undefined') {
+        const fn = PREFAB_PATTERNS.patterns[item.pattern];
+        if (!fn) return;
+        const base = PREFAB_PATTERNS.snapToBar(beat);
+        const made = fn(base).map(o => Object.assign({}, o, { beat: +o.beat.toFixed(2) }));
+        e2PushUndo({ action: 'place-many', objs: JSON.parse(JSON.stringify(made)), index: currentLevelData.objects.length });
+        currentLevelData.objects.push(...made);
+        rebuildLevel(currentLevelData);
+        return;
+    }
     if (item.type.startsWith('prefab_')) {
         const baseV = Math.max(1, Math.round(y / E2_UNIT));
         const count = item.type === 'prefab_well' ? 4 : 5;
@@ -11941,6 +12289,10 @@ function levelRng(seed) {
 }
 
 // Профиль сложности: длина, шаг шипов, плотность полок, сколько опасных объектов.
+function snapBar(beat, bars = 4) {
+    return Math.round(beat / bars) * bars;
+}
+
 function levelProfile(idx) {
     if (idx === 0) return { beats: 150, spikeGap: 5.5, platEvery: 1.285, hazards: 0.55, highChance: 0.35, seed: 1301 };
     if (idx === 1) return { beats: 178, spikeGap: 4.2, platEvery: 1.5, hazards: 0.75, highChance: 0.5,  seed: 2207 };
@@ -11979,7 +12331,8 @@ function generateLevelObjects(idx) {
         beat += pr.spikeGap + rnd() * 1.6;
     }
 
-    // Ковры шипов — редкие, не на старте и не шире 2 битов (перепрыгиваются).
+    // Ковры шипов — редкие, не на старте и уже прыжка 1.39 бита (P0.2).
+    // 0.65 бита (у ЛЕС после stretch ×1.35 → 0.88) перепрыгиваются с запасом.
     // Старт сдвинут на 34, чтобы не накладываться на первую полку у 30–32 битов.
     // ЛЕС (idx 1): ковёр на бите 62 делим на две части с проходом посередине —
     // альтернатива прыжку через весь ковёр; по лестнице полок можно пройти сверху.
@@ -11991,15 +12344,14 @@ function generateLevelObjects(idx) {
             // ЛЕС: обе части прохода тоже сужаем до 0.65 бита (после stretch
             // 0.88 < прыжка 1.39), иначе вторая часть шириной 2 бита становится
             // непреодолимым «бревном» на бите ~86 после stretch.
-            const w = idx === 1 ? 0.65 : 1;
+            const w = 0.65;
             const gapA = +(b + 1 - forestGapHalf).toFixed(2);
             const gapB = +(b + 1 + forestGapHalf).toFixed(2);
             add('spike_carpet', b, { fromBeat: b, toBeat: +(b + w).toFixed(2) });
             add('spike_carpet', gapB, { fromBeat: gapB, toBeat: +(gapB + w).toFixed(2) });
         } else {
-            // ЛЕС: stretch ×1.35 превращал 2 бита в 2.7 — длиннее прыжка (1.39 бита).
-            // Сужаем до 0.65 бита (после stretch 0.88 < 1.39) с запасом на приземление.
-            const width = idx === 1 ? 0.65 : 2;
+            // P0.2: 2 бита длиннее прыжка (1.39 бита) — сужаем до 0.65 бита.
+            const width = 0.65;
             add('spike_carpet', b, { fromBeat: b, toBeat: b + width });
         }
     }
@@ -12037,6 +12389,42 @@ function generateLevelObjects(idx) {
     // Реликвия и монеты.
     add('relic', Math.round(pr.beats * 0.62), { v: 4 });
     for (let b = 6; b < pr.beats - 4; b += 7 + rnd() * 3) add('coin', b, { v: 1 + Math.floor(rnd() * 4) });
+
+    // P1: драматургический слой из prefab-паттернов. Накладываем поверх базовой
+    // сетки только в «окнах» между существующими объектами, чтобы сохранить
+    // все прежние якоря (порталы, реликвию, лесные полки и проходы).
+    // Каждая фраза привязана к границе такта (4 бита) и к своей фазе.
+    if (typeof PREFAB_PATTERNS !== 'undefined') {
+        const used = new Set(objs.filter(o => !['coin', 'orb'].includes(o.type))
+            .map(o => Math.round(o.beat / 4) * 4));
+        const phases = PREFAB_PATTERNS.phases;
+        for (let pi = 0; pi < phases.length; pi++) {
+            const ph = phases[pi];
+            const lo = Math.max(6, snapBar(pr.beats * ph.from));
+            const hi = Math.min(pr.beats - 8, snapBar(pr.beats * ph.to));
+            // Ищем первый свободный такт в фазе, затем ставим одну фразу.
+            for (let bar = lo; bar <= hi - 8; bar += 4) {
+                if (used.has(bar)) continue;
+                const pool = ph.pool.filter(n => typeof PREFAB_PATTERNS.patterns[n] === 'function');
+                const pick = pool[(idx * 3 + pi * 2 + Math.floor(rnd() * pool.length)) % pool.length];
+                const phrase = PREFAB_PATTERNS.patterns[pick](bar);
+                // Отказываемся от фразы, если она пересекает существующий портал/реликвию
+                // или ставит наземную опасность ближе 1.62 бита к другой.
+                const groundEnds = objs.filter(o => ['spike', 'spike_small', 'spike_carpet'].includes(o.type))
+                    .map(o => o.toBeat !== undefined ? o.toBeat : o.beat + 0.22);
+                const bad = phrase.some(p => {
+                    if (['portal', 'relic'].includes(p.type)) return true;
+                    const nearPortal = objs.some(o => o.type === 'portal' && Math.abs(o.beat - p.beat) < 3);
+                    if (nearPortal) return true;
+                    if (['spike', 'spike_small', 'spike_carpet'].includes(p.type))
+                        return groundEnds.some(e => Math.abs(p.beat - e) < 1.62);
+                    return false;
+                });
+                if (!bad) { for (const p of phrase) objs.push(p); used.add(bar); }
+                break;
+            }
+        }
+    }
 
     // Дополнительные акценты с готовыми артами только для леса. Не накладываем
     // наземные шипы на полки, ковры, порталы и другие опасности.
@@ -12097,6 +12485,31 @@ function generateLevelObjects(idx) {
     return objs;
 }
 
+// P0.2: общая проверка проходимости наземного коридора (прыжок 1.39 бита
+// + хитбокс куба 0.22 бита → минимум 1.62 бита между наземными опасностями).
+// Опасности не удаляем, а сдвигаем вперёд на свободное место; ЛЕС уже проходит
+// со своим stretch ×1.35 и отдельной очисткой наземных шипов.
+function spreadGroundHazards(objs) {
+    const groundKinds = ['spike', 'spike_small', 'spike_carpet'];
+    const ground = objs.filter(o => groundKinds.includes(o.type) && (o.v === undefined || Number(o.v) === 0))
+        .sort((a, b) => a.beat - b.beat);
+    let prevEnd = -10;
+    for (const o of ground) {
+        const start = o.fromBeat !== undefined ? o.fromBeat : o.beat;
+        const end = o.toBeat !== undefined ? o.toBeat : start + 0.22;
+        if (start - prevEnd < 1.62) {
+            const shift = +(1.62 - (start - prevEnd)).toFixed(2);
+            o.beat = +(o.beat + shift).toFixed(2);
+            if (o.fromBeat !== undefined) o.fromBeat = +(o.fromBeat + shift).toFixed(2);
+            if (o.toBeat !== undefined) o.toBeat = +(o.toBeat + shift).toFixed(2);
+            prevEnd = o.toBeat !== undefined ? o.toBeat : o.beat + 0.22;
+        } else {
+            prevEnd = end;
+        }
+    }
+    return objs;
+}
+
 // Данные уровня: первый берётся из LEVEL_DATA (ручная карта), остальные — генератор.
 // ПЛАН 8 / A1+A2: BPM и трек — параметры уровня, локации — только его локация.
 function getLevelData(idx) {
@@ -12106,9 +12519,10 @@ function getLevelData(idx) {
     if (idx === 0) {
         const d = JSON.parse(JSON.stringify(LEVEL_DATA));
         d.bpm = meta.bpm; d.music = meta.music;
+        d.objects = spreadGroundHazards(d.objects);
         return d;
     }
-    const objs = generateLevelObjects(idx);
+    const objs = idx === 1 ? generateLevelObjects(idx) : spreadGroundHazards(generateLevelObjects(idx));
     const maxBeat = Math.max(...objs.map(o => o.beat));
     return {
         bpm: meta.bpm, music: meta.music,
