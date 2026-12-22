@@ -263,9 +263,13 @@ textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);
 .set-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:9px;
     color:var(--accent);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;
     border-bottom:1px solid var(--line)}
-#settings .row{min-height:32px;padding:3px 0}
-#settings .row:last-child{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+#settings .row{min-height:34px;padding:5px 0;border-bottom:1px solid rgba(148,180,230,.07)}
+#settings .row:last-child{border-bottom:none;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 #settings label{color:var(--muted);font-size:12px;letter-spacing:.2px;display:inline-flex;align-items:center;gap:7px}
+#settings .row:hover{background:rgba(148,180,230,.05)}
+#settings input[type=range]{width:118px;height:5px;border-radius:999px;background:linear-gradient(90deg,var(--gd-ring-cyan),var(--gd-ring-blue));outline:none}
+#settings input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(34,211,238,.35);cursor:pointer}
+#settings select:focus,#settings input[type=number]:focus{outline:none;border-color:var(--gd-ring-cyan);box-shadow:0 0 0 3px rgba(34,211,238,.16)}
 #settings button{display:inline-flex;align-items:center;justify-content:center;gap:6px;
     background:linear-gradient(180deg,#3b82f6,#2563eb);border:1px solid rgba(255,255,255,.15);
     border-radius:8px;padding:7px 11px;min-height:34px;transition:filter .14s,transform .14s}
@@ -777,7 +781,18 @@ input[type=checkbox]:checked::after{left:18px;background:#fff}
   backdrop-filter:blur(14px) saturate(1.15);
   position:absolute
 }
-#settings .set-head{color:var(--gd-ring-cyan);letter-spacing:2.4px}
+#settings .set-head{color:var(--gd-ring-cyan);letter-spacing:2.4px;
+  position:sticky;top:0;z-index:2;background:linear-gradient(180deg,rgba(7,14,26,.94),rgba(7,14,26,.72));
+  margin:-12px -16px 10px;padding:12px 16px 10px;border-bottom:1px solid rgba(148,180,230,.22);
+  backdrop-filter:blur(10px)}
+#settings .set-head .set-close{margin-left:auto;width:32px;height:32px;min-height:32px;padding:0;
+  background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));color:#04202a;
+  border-radius:9px;box-shadow:0 4px 16px rgba(34,211,238,.28)}
+#settings .set-head .set-close .ic{width:16px;height:16px}
+@media(max-width:560px){
+  #settings{left:8px;right:8px;top:calc(72px + env(safe-area-inset-top));
+    max-height:calc(100vh - 88px - env(safe-area-inset-top));width:auto;min-width:0}
+}
 #settings button{
   background:linear-gradient(135deg,var(--gd-ring-cyan),var(--gd-ring-blue));
   color:#04202a;border:1px solid rgba(255,255,255,.25);border-radius:10px
@@ -943,7 +958,7 @@ input[type=checkbox]:checked::after{background:#fff}
     </div>
 </div>
 <div id="settings">
-    <div class="set-head"><svg class="ic sm"><use href="#i-settings"/></svg><span>Настройки</span></div>
+    <div class="set-head"><svg class="ic sm"><use href="#i-settings"/></svg><span>Настройки</span><button id="settings-close" class="set-close" type="button" aria-label="Закрыть настройки" title="Закрыть (Esc)"><svg class="ic sm"><use href="#i-x"/></svg></button></div>
     <div class="row"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></div>
     <div class="row"><label for="offset">Сдвиг, мс</label><input id="offset" type="number" step="10" min="-500" max="500" value="0"></div>
     <div class="row"><label for="bpm-input">BPM</label><input id="bpm-input" type="number" min="80" max="200" step="1" value="128"><button id="bpm-detect" title="Определить BPM загруженного mp3" aria-label="Определить BPM"><svg class="ic sm"><use href="#i-search"/></svg></button></div>
@@ -4184,6 +4199,17 @@ if (hudEditorBtn) hudEditorBtn.addEventListener('click', (e) => {
     closeSettings();
     if (typeof openEditor2 === 'function') openEditor2();
 });
+const settingsCloseBtn = document.getElementById('settings-close');
+// Возврат из настроек: в паузу, если забег на паузе, иначе в RING-меню.
+function closeSettingsAndReturn() {
+    closeSettings();
+    if (paused && pauseActions) {
+        pauseActions.classList.add('show');
+    } else if (window.__ringMenu && typeof window.__ringMenu.open === 'function') {
+        window.__ringMenu.open();
+    }
+}
+if (settingsCloseBtn) settingsCloseBtn.addEventListener('click', closeSettingsAndReturn);
 if (settingsBtn) settingsBtn.addEventListener('click', () => {
     const open = !settingsEl.classList.contains('open');
     document.body.classList.toggle('settings-open', open);
@@ -4264,7 +4290,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') return;
     if (editor && editor.classList.contains('active')) return;
     e.preventDefault();
-    if (settingsEl && settingsEl.classList.contains('open')) { closeSettings(); return; }
+    if (settingsEl && settingsEl.classList.contains('open')) { closeSettingsAndReturn(); return; }
     hideVolumePopover();
     togglePause();
 });
