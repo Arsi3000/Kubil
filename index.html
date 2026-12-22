@@ -7054,6 +7054,43 @@ function drawObjectSkin(ctx, obj, x, y, w, h, locName) {
   try { ctx.drawImage(cell, x, y, w, h); return true; } catch (e) { return false; }
 }
 
+// ПЛАН 12 / этап 1: тематические «рамки» коридора (потолок + вертикальные стены).
+// Один и тот же геометрический кубик 44 px рисуется по-разному в зависимости
+// от локации: песчаник / пень / стальной лист / книга. Внешняя неоновая
+// кромка сохраняется — кубик по-прежнему читается как в оригинале.
+// Физика, хитбоксы и генераторы не трогаются: это чистый слой рендера.
+// Графика переиспользуется из атласа (atlasCell 'block') — без PNG/base64 и таймеров.
+
+function frameLoc(name) {
+  if (!name) return 'desert';
+  const n = String(name).toUpperCase();
+  if (n === 'ЛЕС' || n === 'FOREST' || n === 'LES' || n === 'POCHINKI') return 'forest';
+  if (n === 'ЗАВОД' || n === 'MILITARY BASE' || n === 'FACTORY' || n === 'MILITARY') return 'factory';
+  if (n === 'ШКОЛА' || n === 'SCHOOL') return 'school';
+  return 'desert';
+}
+
+// Публичная точка входа: рисует один кубик коридора с неоновой кромкой.
+// x/y/w/h — координаты уже в экранном пространстве; accent/pulse задают RING-свет.
+function drawFrameCell(ctx, x, y, w, h, locName, accent, pulse) {
+  const loc = frameLoc(locName);
+  // Скин блока из атласа: тот же материал, что у опор в забеге.
+  if (typeof atlasCell === 'function') {
+    const cell = atlasCell(loc, 'block');
+    if (cell) ctx.drawImage(cell, x, y, w, h);
+  }
+  // Неоновая кромка поверх текстуры — та же readers, что и у объектов RING.
+  ctx.strokeStyle = accent || '#b58cff';
+  ctx.lineWidth = 1.5;
+  ctx.shadowBlur = (typeof glowEnabled !== 'undefined' && glowEnabled) ? 5 + (pulse || 0) * 10 : 0;
+  ctx.shadowColor = ctx.strokeStyle;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,.72)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+}
+
 // ============================================================
 //  ПЛАН 6 / Этап 1: кэш статики (сетка, градиенты, видимые объекты)
 //  Всё, что не меняется между кадрами, собирается один раз и пересоздаётся
@@ -7404,21 +7441,26 @@ function render() {
         const ceilTop = ceilingY - seg;
         const firstC = Math.max(0, Math.floor(cameraX / seg));
         const lastC  = Math.ceil((cameraX + w) / seg);
+        const locName = loc && loc.name;
         ctx.save();
-        // Потолочные блоки: заливка + нижняя грань + двойная обводка.
+        // Потолочные блоки: тематический кубик локации + двойная обводка.
         for (let c = firstC; c <= lastC; c++) {
             const bx = c * seg - cameraX;
-            ctx.fillStyle = darkenColor(groundColor, 0.62);
-            ctx.fillRect(bx + 1, ceilTop + 1, seg - 2, seg - 1);
+            if (typeof drawFrameCell === 'function') {
+                drawFrameCell(ctx, bx + 1, ceilTop + 1, seg - 2, seg - 1, locName, accent, fx.beatPulse);
+            } else {
+                ctx.fillStyle = darkenColor(groundColor, 0.62);
+                ctx.fillRect(bx + 1, ceilTop + 1, seg - 2, seg - 1);
+                ctx.strokeStyle = accent; ctx.lineWidth = 1;
+                ctx.strokeRect(bx + 1.5, ceilTop + 1.5, seg - 3, seg - 2);
+                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                ctx.strokeRect(bx + 3.5, ceilTop + 3.5, seg - 7, seg - 6);
+            }
+            // Светлая кромка снизу — читается как низ «рамки».
             ctx.fillStyle = accent;
             ctx.globalAlpha = 0.30;
-            ctx.fillRect(bx + 1, ceilingY - 4, seg - 2, 3);           // светлая кромка
+            ctx.fillRect(bx + 1, ceilingY - 4, seg - 2, 3);
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = accent;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(bx + 1.5, ceilTop + 1.5, seg - 3, seg - 2);
-            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-            ctx.strokeRect(bx + 3.5, ceilTop + 3.5, seg - 7, seg - 6);
         }
         // Вертикальные стены-секции: узкие проходы через каждые 8 блоков.
         const wallStep = seg * 8;
@@ -7429,15 +7471,18 @@ function render() {
             if (wx < -seg || wx > w) continue;
             const gapTop = ceilTop + seg * 2;                        // верхний проход
             const gapBot = groundY - seg * 3;                        // нижний проход
-            ctx.fillStyle = darkenColor(groundColor, 0.55);
-            ctx.fillRect(wx, ceilTop, 10, gapTop - ceilTop);          // верхняя стойка
-            ctx.fillRect(wx, gapBot + seg, 10, groundY - gapBot - seg); // нижняя стойка
-            ctx.strokeStyle = accent;
-            ctx.globalAlpha = 0.45;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(wx + 0.5, ceilTop + 0.5, 9, gapTop - ceilTop - 1);
-            ctx.strokeRect(wx + 0.5, gapBot + seg + 0.5, 9, groundY - gapBot - seg - 1);
-            ctx.globalAlpha = 1;
+            if (typeof drawFrameCell === 'function') {
+                drawFrameCell(ctx, wx, ceilTop, 10, gapTop - ceilTop, locName, accent, fx.beatPulse);
+                drawFrameCell(ctx, wx, gapBot + seg, 10, groundY - gapBot - seg, locName, accent, fx.beatPulse);
+            } else {
+                ctx.fillStyle = darkenColor(groundColor, 0.55);
+                ctx.fillRect(wx, ceilTop, 10, gapTop - ceilTop);
+                ctx.fillRect(wx, gapBot + seg, 10, groundY - gapBot - seg);
+                ctx.strokeStyle = accent; ctx.globalAlpha = 0.45; ctx.lineWidth = 1;
+                ctx.strokeRect(wx + 0.5, ceilTop + 0.5, 9, gapTop - ceilTop - 1);
+                ctx.strokeRect(wx + 0.5, gapBot + seg + 0.5, 9, groundY - gapBot - seg - 1);
+                ctx.globalAlpha = 1;
+            }
         }
         ctx.restore();
         ctx.shadowBlur = 0;
