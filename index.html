@@ -1295,6 +1295,42 @@ body.gd-running #level-progress, body.run-active #level-progress {
     top: calc(100px + env(safe-area-inset-top));
   }
 }
+/* [m:horiz-hud] Горизонтальный забег: кнопки меню — в правый верхний угол,
+   полоса прогресса уровня — между чипами слева и кнопками справа. */
+@media (min-width:600px) and (max-height:520px) and (orientation:landscape){
+  body.gd-running #hud-frame, body.run-active #hud-frame{
+    top: calc(6px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    left: auto;
+    bottom: auto;
+    transform: none;
+    gap: 5px;
+    padding: 3px 4px;
+    z-index: 14;
+  }
+  body.gd-running #hud-frame .hud-btn,
+  body.gd-running #hud-frame #mode-indicator,
+  body.run-active #hud-frame .hud-btn,
+  body.run-active #hud-frame #mode-indicator{
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex-basis: 44px;
+  }
+  body.gd-running #level-progress, body.run-active #level-progress{
+    top: calc(18px + env(safe-area-inset-top));
+    left: calc(184px + env(safe-area-inset-left));
+    right: calc(182px + env(safe-area-inset-right));
+    width: auto;
+    transform: none;
+    z-index: 13;
+  }
+  body.gd-running #level-progress-track, body.run-active #level-progress-track{
+    height: 10px;
+  }
+  body.gd-running #run-chips, body.run-active #run-chips{
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  .run-chip{min-height:28px;padding:0 10px}
+}
 </style>
 
 <div id="run-hud" aria-live="off">
