@@ -1316,7 +1316,7 @@ body.gd-running #level-progress, body.run-active #level-progress {
   }
   body.gd-running #level-progress, body.run-active #level-progress{
     top: calc(18px + env(safe-area-inset-top));
-    left: calc(184px + env(safe-area-inset-left));
+    left: calc(228px + env(safe-area-inset-left));
     right: calc(182px + env(safe-area-inset-right));
     width: auto;
     transform: none;
@@ -1328,8 +1328,12 @@ body.gd-running #level-progress, body.run-active #level-progress {
   body.gd-running #run-chips, body.run-active #run-chips{
     top: calc(10px + env(safe-area-inset-top));
     left: calc(12px + env(safe-area-inset-left));
+    gap: 6px;
   }
-  .run-chip{min-height:28px;padding:0 10px}
+  .run-chip{min-height:26px;padding:0 8px;gap:5px;border-radius:13px}
+  .run-chip .ic{width:12px;height:12px}
+  .run-chip b{font-size:11px}
+  .run-chip span{font-size:7px;letter-spacing:1.1px}
 }
 </style>
 
